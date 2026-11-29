@@ -308,6 +308,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "TAPE / CRSH (GHOULBOX): off untouched, wow / flutter, high cut, hiss, bounded, crush, switch-on, cost" "$OUT/tape_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/gurdy_test" tests/gurdy_test.c -lm
     run "GURDY (GHOULBOX): the drone on DRN, the trompette's strokes, one wheel, corners, cost, the crank" "$OUT/gurdy_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fl_jedec_test" tests/fl_jedec_test.c
+    run "FIENDBOX: the flash ids the app accepts (the two FM-1 parts, nothing else)" "$OUT/fl_jedec_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/union_test" tests/union_test.c -lm
