@@ -10,11 +10,11 @@ What has been done and what might come. Plans change; nothing here is a promise.
 - **0.3**: the coven: HOME's stage as four familiars, one per track.
 - **0.4**: BYTE and FLOAT, bytebeat and floatbeat as two more waves of the LOFI engine, and fourteen presets; the
   hosted installer, editor and web emulator.
+- **0.5**: the UC25HQ80 flash chip of the newer FM-1s is accepted (not yet tried on one; the update loader needed no change).
 
 ## Ideas
 
-- **Newer FM-1s**: support for the UC25HQ80 flash chip, in the app and in the update loader. Written for the first chip's
-  FM-1 only so far, so it needs a tester with a newer unit.
+- **A newer FM-1 to try it on**: 0.5 accepts the UC25HQ80 flash chip, but has only been tried with the first chip.
 - **Newer FM-1s**: support for the UC25HQ80 flash chip, in the app and in the update loader. Written for the first chip's
   FM-1 only so far, so it needs a tester with a newer unit.
 - **Newer FM-1s**: support for the UC25HQ80 flash chip, in the app and in the update loader. Written for the first chip's
