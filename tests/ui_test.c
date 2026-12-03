@@ -9424,15 +9424,15 @@ static int test_edit_quick_actions(void)
     song.playing = 0;
     bad += check("  while playing: HATCL muted at once", ok && drum_mute[3] == 9u);
 
-    /* the kit's own names: KIT 66 plays a conga on TOM */
-    TSEL->p[P_E0] = 6;                                /* (DK_66) */
-    ok = str_eq(eqa_of(TSEL, 5)->name(TSEL, 5), "CG") && str_eq(eqa_of(TSEL, 0)->name(TSEL, 0), "BD");
+      /* CRYPT KIT uses its dungeon lane names (TIMP on lane 5) */
+    TSEL->preset = DX_NKIT;
+    ok = str_eq(eqa_of(TSEL, 5)->name(TSEL, 5), "TI") && str_eq(eqa_of(TSEL, 0)->name(TSEL, 0), "FD");
     btn_down(B_EDIT); frames(500);
     key_down(black(5)); frame(); key_up(black(5)); frame();
-    ok &= msg_is("CONGA MUTED") && drum_mute[3] == (9u | 32u);
+    ok &= msg_is("TIMP MUTED") && drum_mute[3] == (9u | 32u);
     btn_up(B_EDIT); frame();
-    TSEL->p[P_E0] = 0;
-    bad += check("  a model kit: the cells and messages its lanes' names (CG, CONGA MUTED)", ok);
+    TSEL->preset = 0;
+    bad += check("  CRYPT KIT: the cells and messages its lanes' names (TI, TIMP MUTED)", ok);
 
     /* the grid shows them (its signature changes: redrawn) */
     go_page(GR_ROLL); frame();
@@ -9530,7 +9530,7 @@ static int test_hidden_presets(void)
     bad += check("hidden presets: 54 names (PIANO covers SAMPLE's two), each one a real preset",
                  ok && NELEM(GB_HIDDEN) == 54u);
     preset_all_pos(&total);
-    ok = total == 73u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
+    ok = total == 81u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);
         ok &= e < NENGINES && !preset_hidden(ENGINES[e], k);
@@ -9582,7 +9582,7 @@ static int test_hidden_presets(void)
             bad += check("1.2: DRUM offered with CRYPT KIT and TOMB DRUMS (KIT CRYPT), suggesting TOMBBEAT (22)", sh &&
                          c2 < ENGINES[ENGI_DRUM]->npresets && t2 < ENGINES[ENGI_DRUM]->npresets &&
                          !preset_hidden(ENGINES[ENGI_DRUM], c2) && !preset_hidden(ENGINES[ENGI_DRUM], t2) &&
-                         ENGINES[ENGI_DRUM]->presets[c2].e[0] == DK_CRYPT && ENGINES[ENGI_DRUM]->presets[c2].pat == 22u &&
+                         c2 >= DX_NKIT && ENGINES[ENGI_DRUM]->presets[c2].pat == 22u &&
                          NPATTERNS == 26u && str_eq(PATTERNS[21].name, "TOMBBEAT"));
         }
         bad += check("1.2: patterns 18..21 MARCH LAMENT ARPEGGIO ANTIPHON, after 1.0's (none renumbered)", NPATTERNS >= 21u &&

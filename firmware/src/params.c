@@ -217,26 +217,29 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
  * (tools/gen_samples.py SMP_SET_ORIG); DRUM KIT 1..3, once HAND CYM H+CYM, play 66 10 77 (eng_drum.c DK_PLAYS).
  * It shows the original's name; knobs step over it and the editor's SET lands on the original. -> the value v
  * stands for */
+
 static int32_t enum_orig(const param_desc_t *d, int32_t v)
 {
-    if (d->names == N_DRUM_KIT)
-        return v >= 0 && v < DK_COUNT ? (int32_t)DK_PLAYS[v] : v;
     return d->names == SMP_ALL_NAMES && v >= 0 && v < (int32_t)SMP_USR_V0 ? SMP_SET_ORIG[v] : v;   /* (the aliases: 0..4) */
+}
+
+/* a stored value as the parameter takes it (projects, user presets, motion): inside d's range.
+ * FM6's SLOT is never stored as a bank slot: 9..40 (1.4.1's B1..B32; 1.0.2's B1..B27 were 8..34) is 8, OWN,
+ * and the patch comes with what is loaded */
+static int32_t param_fit(const param_desc_t *d, int32_t v)
+{
+    v = clamp(v, d->min, d->max);
+    if (d->names == N_FM6_PATCH)
+        return v > (int32_t)FM6_OWN ? (int32_t)FM6_OWN : v;
+    return v;
 }
 
 /* a stored value as the parameter takes it (projects, user presets, motion): inside d's range, and a retired
  * DRUM KIT (1..3) as the kit it plays, so KIT never holds one again. (SAMPLE / GRAIN's aliases keep their
  * number: they are what the sound was saved with, and play the original anyway.) FM6's SLOT is never stored as a
  * bank slot: 9..40 (1.4.1's B1..B32; 1.0.2's B1..B27 were 8..34) is 8, OWN, and the patch comes with what is loaded */
-static int32_t param_fit(const param_desc_t *d, int32_t v)
-{
-    v = clamp(v, d->min, d->max);
-    if (d->names == N_FM6_PATCH)
-        return v > (int32_t)FM6_OWN ? (int32_t)FM6_OWN : v;
-    return d->names == N_DRUM_KIT ? enum_orig(d, v) : v;
-}
-
 /* v is a value a knob passes over: an alias, or one of FM6's bank slots without a voice */
+
 static int enum_skip(const param_desc_t *d, int32_t v)
 {
     return enum_orig(d, v) != v || (d->names == N_FM6_PATCH && !fm6_slot_ok(v));

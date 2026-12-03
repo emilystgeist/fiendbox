@@ -66,25 +66,17 @@ static void master_reset(uint32_t mode)
 /* #180: a kick pattern (4 hits, one each 0.5 s) at 1 and 2 x full scale through each mode; fails counted */
 static uint32_t kick_pattern(void)
 {
-    static const char *const NAME[2] = {"PUNCH", "ROUND"};
+    static const char *const NAME[2] = {"MORPH A", "MORPH B"};
     static float f[2 * FS];
-    static dv_coef_t c;
-    static dv_voice_t v;
-    static dv_metal_t mb;
+    static dx_voice_t v;
     uint32_t type, gi, mode, i, k, fails = 0;
     for (type = 0; type < 2u; type++) {
-        dv_param_t p;
-        int32_t y[CTL], m[CTL], pk = 1;
-        dv_default(&p, type);
-        dv_setup(&c, &p);
-        dv_init(&v, c.type);
-        memset(&mb, 0, sizeof mb);
-        dv_metal_tune(&mb, &c);
+        int32_t y[CTL], pk = 1, morph = type ? 127 : 0;
+        memset(&v, 0, sizeof v);
         for (i = 0; i < 2u * FS; i += CTL) {
             if (i % (FS / 2u) < CTL)
-                dv_trigger(&v);
-            dv_metal_run(&mb, m, CTL);
-            dv_run(&c, &v, m, y, CTL);
+                dx_trigger(&v);
+            dx_run(&DX_KIT_DEF[DV_KICK], &v, morph, 0, 0, 0, 0, 0, 0, y, CTL);
             for (k = 0; k < CTL; k++) {
                 f[i + k] = (float)y[k];
                 pk = abs(y[k]) > pk ? abs(y[k]) : pk;
@@ -92,7 +84,7 @@ static uint32_t kick_pattern(void)
         }
         for (gi = 1; gi <= 2u; gi++) {
             int32_t env[3], peak = 0;
-            double ein, eb, hd;
+            double ein, eb, hd; 
             uint32_t flat = 0;
             for (mode = 0; mode < 3u; mode++) {
                 int32_t last = 0;
