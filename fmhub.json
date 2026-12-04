@@ -2,7 +2,7 @@
   "what": "Demon synth firmware for the M-VAVE FM-1: JRPG dungeon scenes, animated familiars and coven stage, bytebeat/floatbeat synthesis, DRUM-X 8-voice synthesized drums, hall reverb, tape/crush, and hurdy-gurdy.",
   "author": "bemily",
   "kinds": ["groove", "synth"],
-  "play": "https://github.io",
+  "play": "https://emilystgeist.github.io/fiendbox/webapp/emu/",
   "editor": "https://github.io",
   "image": "docs/card.png",
   "color": "#DC143C",
