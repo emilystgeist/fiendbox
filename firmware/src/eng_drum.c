@@ -9,16 +9,30 @@
 /* Dungeon kits appended to DX_KITS for FIENDBOX's CRYPT KIT (index 9) and TOMB DRUMS (index 10) */
 static const dx_kit_t DX_CRYPT_KIT = {
     {
-        {DX_MODE(DXW_SINE, DXF_LP, 1) | DX_DRIVE | (DXM_LONG << 5), {4, 68, 96, 16, 48}, {8, 96, 112, 24, 84}},   /* FRAME */
-        {DX_MODE(DXW_BELL, DXF_BP, 0), {34, 42, 62, 96, 98}, {40, 28, 76, 118, 82}},                             /* ROPE */
-        {DX_MODE(DXW_METAL, DXF_BP, 0), {54, 18, 56, 120, 96}, {48, 12, 68, 127, 84}},                           /* SLAP */
-        {DX_MODE(DXW_METAL, DXF_BP, 0), {92, 0, 28, 108, 106}, {100, 0, 18, 120, 116}},                          /* SHAKR */
-        {DX_MODE(DXW_BELL, DXF_HP, 0), {96, 0, 78, 92, 112}, {104, 0, 92, 108, 122}},                            /* JINGL */
-        {DX_MODE(DXW_SINE, DXF_LP, 1) | (DXM_LONG << 5), {22, 48, 88, 14, 32}, {28, 72, 102, 22, 54}},           /* TIMP */
-        {DX_MODE(DXW_BELL, DXF_HP, 1), {58, 16, 18, 22, 54}, {65, 30, 26, 36, 70}},                              /* STICK */
-        {DX_MODE(DXW_BELL, DXF_BP, 1), {50, 0, 84, 38, 66}, {54, 0, 98, 50, 80}},                                /* GONG */
+        {DX_MODE(DXW_SINE, DXF_LP, 1) | DX_DRIVE | (DXM_LONG << 5), {5, 62, 86, 8, 36}, {9, 84, 102, 14, 68}},     /* FRAME: chesty low frame drum */
+        {DX_MODE(DXW_FM, DXF_BP, 0), {38, 28, 56, 98, 86}, {44, 18, 68, 118, 72}},                               /* ROPE: tight woody snare */
+        {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 48, 127, 82}, {52, 0, 60, 127, 74}},                              /* SLAP: dry leather slap */
+        {DX_MODE(DXW_METAL, DXF_HP, 0), {98, 0, 18, 114, 106}, {106, 0, 12, 124, 116}},                          /* SHAKR: dusty closed shaker */
+        {DX_MODE(DXW_METAL, DXF_HP, 0), {98, 0, 66, 106, 104}, {106, 0, 78, 118, 114}},                          /* JINGL: open chain jingle */
+        {DX_MODE(DXW_SINE, DXF_LP, 1) | (DXM_LONG << 5), {24, 38, 78, 10, 22}, {30, 56, 90, 18, 42}},             /* TIMP: pitched timpani */
+        {DX_MODE(DXW_FM, DXF_HP, 1), {66, 14, 12, 18, 44}, {72, 26, 16, 28, 58}},                                /* STICK: dry wood knock */
+        {DX_MODE(DXW_BELL, DXF_BP, 1), {48, 0, 82, 34, 58}, {52, 0, 96, 46, 72}},                                /* GONG: dark bronze strike */
     },
-    {0, 10, 4, 9, 12, 0, 4, 14}, {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 5, 0, 8, 8, 0, 0, 12}, {0, 0, 0, 0, 0, 0, 0, 0},
+};
+
+static const dx_kit_t DX_TOMB_KIT = {
+    {
+        {DX_MODE(DXW_SINE, DXF_LP, 1) | DX_DRIVE | (DXM_LONG << 5), {2, 54, 104, 6, 42}, {6, 78, 118, 12, 76}},    /* FRAME: deep sub-cavern boom */
+        {DX_MODE(DXW_FM, DXF_BP, 0), {32, 34, 68, 104, 76}, {38, 22, 82, 122, 62}},                              /* ROPE: heavy low snare */
+        {DX_MODE(DXW_SINE, DXF_BP, 0), {52, 0, 62, 127, 72}, {46, 0, 74, 127, 64}},                              /* SLAP: echoing tomb clap */
+        {DX_MODE(DXW_METAL, DXF_BP, 0), {90, 0, 24, 116, 88}, {98, 0, 16, 126, 98}},                             /* SHAKR: dark bone shaker */
+        {DX_MODE(DXW_METAL, DXF_BP, 0), {90, 0, 76, 110, 86}, {98, 0, 88, 122, 96}},                             /* JINGL: dark open jingle */
+        {DX_MODE(DXW_SINE, DXF_LP, 1) | (DXM_LONG << 5), {18, 44, 92, 12, 28}, {24, 64, 106, 20, 48}},           /* TIMP: thunderous timpani */
+        {DX_MODE(DXW_FM, DXF_BP, 1), {60, 18, 16, 22, 38}, {66, 30, 22, 32, 52}},                                /* STICK: hollow bone/wood click */
+        {DX_MODE(DXW_BELL, DXF_BP, 1), {42, 0, 94, 36, 52}, {46, 0, 108, 48, 66}},                               /* GONG: massive low gong */
+    },
+    {0, 6, 0, 7, 7, 0, 2, 13}, {0, 0, 0, 0, 0, 0, 0, 0},
 };
 
 #define DX_TOTAL_KITS (DX_NKIT + 2u)
@@ -37,11 +51,11 @@ static uint8_t dx_active_kit = 0xFF;
 static void dx_kit_load(uint32_t k)
 {
     uint32_t idx = k % DX_TOTAL_KITS;
-    const dx_kit_t *K = idx < DX_NKIT ? &DX_KITS[idx] : &DX_CRYPT_KIT;
+    const dx_kit_t *K = idx < DX_NKIT ? &DX_KITS[idx] : (idx == DX_NKIT ? &DX_CRYPT_KIT : &DX_TOMB_KIT);
     memcpy(dx_kit, K->lane, sizeof dx_kit);
     memcpy(dx_lay, K->lay, sizeof dx_lay);
-    dx_hands = idx >= DX_NKIT ? 6u : 0u;
-    dx_tone = idx >= DX_NKIT ? 0x24u : 0u;
+    dx_hands = idx >= DX_NKIT ? 4u : 0u;
+    dx_tone = 0u;
     dx_active_kit = (uint8_t)idx;
 }
 
@@ -241,8 +255,8 @@ static const preset_t DRUM_PRESETS[] = {
     {"DUB ROOTS", {60, 60, 52, 70, 60, 0, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 18, 36), PAT(12)},
     {"TECHNO RAW", {66, 64, 80, 62, 66, 10, 0, 30}, {0, 100, 127, 100}, 0, 0, FX(10, 0, 0, 14), PAT(12)},
     {"BREAKS", {62, 66, 72, 62, 70, 0, 0, 10}, {0, 100, 127, 100}, 0, 0, FX(4, 0, 0, 22), PAT(12)},
-    {"CRYPT KIT", {64, 64, 64, 64, 64, 24, 16, 20}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 70), PAT(22)},
-    {"TOMB DRUMS", {84, 48, 50, 72, 64, 30, 24, 32}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 90), PAT(22)},
+    {"CRYPT KIT", {48, 64, 64, 64, 64, 8, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 70), PAT(22)},
+    {"TOMB DRUMS", {64, 58, 56, 68, 64, 12, 6, 24}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 90), PAT(22)},
 };
 
 static const engine_t ENG_DRUM = {
