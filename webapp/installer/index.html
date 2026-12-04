@@ -852,7 +852,7 @@ const TEXT = {
     editor: "Editor (after installing: edit sounds and sequences from the computer)",
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
     brick: "If an install fails and the FM-1 no longer starts, recovering it needs a Transporter:",
-    beta: "FIENDBOX is tested on one FM-1; please report problems on GitHub. The authors accept no responsibility if your FM-1 is damaged or misbehaves because of this custom firmware. Use it at your own risk. Newer FM-1s (sold since autumn 2026, with a different flash chip) are not supported yet: do not install it on one. Newer FM-1s (sold since autumn 2026, with a different flash chip) are not supported yet: do not install it on one. Newer FM-1s (sold since autumn 2026, with a different flash chip) are not supported yet: do not install it on one.",
+    beta: "FIENDBOX is tested on one FM-1; please report problems on GitHub. The authors accept no responsibility if your FM-1 is damaged or misbehaves because of this custom firmware. Use it at your own risk. Newer FM-1s (sold since autumn 2026, with the UC25HQ80 flash chip) are accepted in 0.5, though not yet verified on physical hardware.",
     back: "Get official FM-1 V15 from M-VAVE and select the unmodified FM-1.fwsc. The browser validates it locally; it is not sent to a server.",
     stockTitle: "Return to official V15", stockFile: "Official FM-1.fwsc", stockGo: "Back up and return to official V15",
     stockBackup: "Current music, saved music, sound banks, samples and settings are saved first. Older firmware needs a Felucca update for complete backups. To restore an archive later, reinstall Felucca and use the editor.",
@@ -882,7 +882,7 @@ const TEXT = {
 let lang = (navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const t = (k) => TEXT[lang][k];
 let lastKey = null, lastArg = "";
-const meta = {"version": "gb0.4", "product": "FM-1_900", "pkg": "../../firmware/felucca-gb0.4.fwsc"};
+const meta = {"version": "0.5", "product": "FM-1_66605", "pkg": "../../firmware/felucca-0.5.fwsc"};
 const VER = String(meta.version).replace(/^gb/, "");   // GHOULBOX: the release's number (make_site.py's "gbX.Y")
 function applyLang() {
   document.documentElement.lang = lang;
