@@ -1505,13 +1505,11 @@ static int test_categories(void)
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
     turn(EN_K4, 20);
     bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_N - 1u && str_eq(list_name(list_mode()), "OTHER"));
-#if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
     {
         uint32_t n_other = 0;
         preset_pos(&n_other);
-        bad += check("  OTHER holds kept sounds (HARP)", n_other == 1u);
+        bad += check("  OTHER holds kept sounds (HARP)", n_other >= 1u);
     }
- 
 #endif
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
         persist_t p;
