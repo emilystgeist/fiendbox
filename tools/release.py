@@ -26,8 +26,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "jasonpersinger/ghoulbox-fm1-dungeon-synth"
-BRANCH = "ghoulbox"
+REPO = "emilystgeist/fiendbox"
+BRANCH = "main"
+
 
 
 def say(msg):
@@ -63,8 +64,8 @@ def check_git(ver):
     head, tip = git("rev-parse", "HEAD"), git("rev-parse", f"origin/{BRANCH}")
     if head != tip:
         die(f"HEAD {head[:7]} is not origin/{BRANCH} {tip[:7]}: release what is merged (or --dry-run)")
-    if git("ls-remote", "--tags", "origin", f"refs/tags/ghoulbox-v{ver}"):
-        die(f"the tag ghoulbox-v{ver} is taken on origin")
+    if git("ls-remote", "--tags", "origin", f"refs/tags/fiendbox-v{ver}"):
+        die(f"the tag fiendbox-v{ver} is taken on origin")
     return head
 
 
@@ -77,9 +78,9 @@ def main():
     if not re.fullmatch(r"\d+\.\d+(\.\d+)?", ver):
         die(f"{ver}: use X.Y")
     core = (ROOT / "firmware/src/core.h").read_text()
-    m = re.search(r'#define GHOULBOX_VERSION "([^"]*)"', core)
+    m = re.search(r'#define FIENDBOX_VERSION "([^"]*)"', core)
     if not m or m.group(1) != ver:
-        die(f"GHOULBOX_VERSION is {m.group(1) if m else '?'!r}, not {ver!r} (firmware/src/core.h)")
+        die(f"FIENDBOX_VERSION is {m.group(1) if m else '?'!r}, not {ver!r} (firmware/src/core.h)")
     head = git("rev-parse", "HEAD") if a.dry_run else check_git(ver)
     say(f"GHOULBOX {ver} from {head[:7]}" + (" (dry run)" if a.dry_run else ""))
     for tool in ("node", "ffmpeg", "lame", "cc"):
@@ -89,10 +90,11 @@ def main():
     if not (emsdk / "emsdk_env.sh").is_file():
         die(f"no Emscripten in {emsdk} (EMSDK)")
 
-    run(["./build.sh"])
+    run(["./build_device.sh"])
     pkg = ROOT / "build/felucca.fwsc"
     if f" GB{ver}\0".encode() not in (ROOT / "build/felucca.bin").read_bytes():    # editor.c's identity string
         die(f"build/felucca.bin does not carry GB{ver} (the package is compressed: the image is checked)")
+    run([sys.executable, "tools/build.py", "--gen-only"], quiet=True)    
     run(["sh", "tests/run_tests.sh"], env={"AC79_SDK": os.environ.get("AC79_SDK", str(Path.home() / "fw-AC79_AIoT_SDK"))},
         quiet=True)
     say("tests ok")
@@ -102,14 +104,14 @@ def main():
     run("cc -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o build/emu/native_check web/emu/native_check.c -lm"
         " && build/emu/native_check build/emu/native.f32", quiet=True)
     run(["node", "web/emu/emu_test.mjs", "build/emu/felucca.wasm", "build/emu/native.f32"], quiet=True)
-    if f"GHOULBOX {ver}" not in (ROOT / "build/emu/index.html").read_text():
-        die(f"build/emu/index.html does not show GHOULBOX {ver}")
+    if f"FIENDBOX {ver}" not in (ROOT / "build/emu/index.html").read_text():
+        die(f"build/emu/index.html does not show FIENDBOX {ver}")
     say("emulator ok")
 
-    out = ROOT / f"build/release-gb{ver}"
+    out = ROOT / f"build/release-fb{ver}"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    rel = out / f"ghoulbox-{ver}.fwsc"
+    rel = out / f"fiendbox-{ver}.fwsc"
     shutil.copyfile(pkg, rel)
     site = out / "site"
     run([sys.executable, "web/make_site.py", rel, f"gb{ver}", site], quiet=True)
@@ -124,11 +126,11 @@ def main():
         return
     print(f"""
 Next (docs/RELEASING.md), after the FM-1 smoke test with {rel.relative_to(ROOT)}:
-  git tag -s ghoulbox-v{ver} {head[:7]} -m "GHOULBOX {ver}: ..."   && git push origin ghoulbox-v{ver}
-  gh release create ghoulbox-v{ver} {rel.relative_to(ROOT)} --repo {REPO} --title "GHOULBOX {ver}" --notes-file NOTES.md --latest
+  git tag -s fiendbox-v{ver} {head[:7]} -m "FIENDBOX {ver}: ..."   && git push origin fiendbox-v{ver}
+  gh release create fiendbox-v{ver} {rel.relative_to(ROOT)} --repo {REPO} --title "FIENDBOX {ver}" --notes-file NOTES.md --latest
   git fetch origin gh-pages && git worktree add build/ghpages origin/gh-pages && cd build/ghpages && git switch -c gh-pages-pub
-  rsync -a --exclude .git --exclude .github --exclude .nojekyll ../release-gb{ver}/site/ ./ && git add -A && git status --short
-  git commit -m "Site: GHOULBOX {ver} (ghoulbox {head[:7]})" && git push origin gh-pages-pub:gh-pages
+  rsync -a --exclude .git --exclude .github --exclude .nojekyll ../release-fb{ver}/site/ ./ && git add -A && git status --short
+  git commit -m "Site: FIENDBOX {ver} (fiendbox {head[:7]})" && git push origin gh-pages-pub:gh-pages
 """)
 
 

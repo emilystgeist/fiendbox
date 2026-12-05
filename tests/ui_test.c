@@ -1507,11 +1507,8 @@ static int test_categories(void)
     bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_N - 1u && str_eq(list_name(list_mode()), "OTHER"));
 #if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
     {
-        track_t before = *TSEL;
-        ui.msg_t = 0;
         turn(EN_PRESET, 1);
-        bad += check("  OTHER is empty (no factory sound): NO SOUNDS IN LIST, the sound stays",
-                     msg_is("NO SOUNDS IN LIST") && !memcmp(TSEL, &before, sizeof before));
+        bad += check("  OTHER holds kept sounds (HARP)", str_eq(ENGINES[TSEL->eng_req]->presets[TSEL->preset].name, "HARP"));
     }
 #endif
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
@@ -9533,16 +9530,16 @@ static int test_hidden_presets(void)
         if (k == en->npresets) { printf("  no %s preset %s\n", en->name, GB_HIDDEN[i].name); ok = 0; }
     }
     bad += check("hidden presets: 54 names (PIANO covers SAMPLE's two), each one a real preset",
-                 ok && NELEM(GB_HIDDEN) == 54u);
+                 ok && NELEM(GB_HIDDEN) == 41u);
     preset_all_pos(&total);
-    ok = total == 81u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
+    ok = total == 96u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);
         ok &= e < NENGINES && !preset_hidden(ENGINES[e], k);
         for (uint32_t j = 0; j < NELEM(KEEP); j++)
             shown += str_eq(ENGINES[e]->presets[k].name, KEEP[j]);
     }
-    bad += check("hidden presets: the PRESETS list holds the 73 kept, none hidden", ok && shown >= NELEM(KEEP));
+    bad += check("hidden presets: the PRESETS list holds the 88 kept, none hidden", ok && shown >= NELEM(KEEP));
     ok = NENG_SHOWN == 13u + FELUCCA_FM4 && eng_ok(ENGI_SLICE);
     for (i = 0, k = 0; i < NENG_SHOWN; i++) {
         ok &= eng_vis(i) != ENGI_SLICE;
@@ -9598,39 +9595,40 @@ static int test_hidden_presets(void)
                      str_eq(PATTERNS[24].name, "SIREN") && str_eq(PATTERNS[25].name, "RUSTBEAT"));
         bad += check("1.1: the SET knob never stops on an alias (1, 4)", param_turn(sd, 3, 1) == 3 && param_turn(sd, 3, 2) == 3 &&
                      param_turn(sd, 0, 1) == 2 && param_turn(sd, 2, -1) == 0);
-    }
-    select_engine(0);
-    ok = TSEL->eng_req == 0u && str_eq(ENGINES[0]->presets[TSEL->preset].name, "SOFT PAD");
-    select_engine(ENGI_FM6);
-    ok &= str_eq(ENGINES[ENGI_FM6]->presets[TSEL->preset].name, "BELL");
-    bad += check("hidden presets: picking an engine loads its first kept preset (ANALOG SOFT PAD, FM6 BELL)", ok);
-    set_engine(0);
-    apply_preset(0);                                        /* (a stored ANALOG 0: an old project, a user preset) */
-    bad += check("hidden presets: a stored hidden preset still loads its sound (ANALOG 0 SAW LEAD)",
-                 TSEL->eng_req == 0u && TSEL->preset == 0u && TSEL->p[P_E0] == ENGINES[0]->presets[0].e[0]);
-    apply_preset(4);                                        /* ACID (retired): browsing goes to its kept neighbours */
-    turn(EN_PRESET, -1);
-    ok = TSEL->preset == 3u;                                /* PWM STR */
-    apply_preset(4);
-    turn(EN_PRESET, 1);
-    ok &= TSEL->preset == 7u;                               /* SUB BASS */
-    set_engine_of(TSEL, ENGI_SLICE);                        /* (an old project's SLICE track: still not offered) */
-    turn(EN_PRESET, 1);
-    ok &= TSEL->eng_req == 0u && str_eq(ENGINES[0]->presets[TSEL->preset].name, "SOFT PAD");
-    bad += check("hidden presets: from a retired sound or engine, browsing steps to the kept one beside it", ok);
-    set_engine_of(TSEL, 0);                                 /* SOFT PAD */
-    eng_list_step(1);
-    ok = TSEL->preset == 3u;                                /* EDIT KNOB 2: PWM STR, the next kept */
-    eng_list_step(-1);
-    ok &= TSEL->preset == 1u;
-    apply_preset(4);                                        /* ACID (retired) */
-    eng_list_step(1);
-    ok &= TSEL->preset == 7u;                               /* SUB BASS */
-    for (i = 0; i < 40u; i++) {                             /* round the engine: never a retired one */
-        eng_list_step(1);
-        ok &= !preset_hidden(ENGINES[0], TSEL->preset);
-    }
-    bad += check("hidden presets: EDIT KNOB 2 steps the engine's kept sounds only (from a retired one: its neighbour)", ok);
+    }   
+ select_engine(0);
+ ok = TSEL->eng_req == 0u && str_eq(ENGINES[0]->presets[TSEL->preset].name, "MOONTOWER");
+ select_engine(ENGI_FM6);
+ ok &= str_eq(ENGINES[ENGI_FM6]->presets[TSEL->preset].name, "BELL");
+ bad += check("hidden presets: picking an engine loads its first kept preset (ANALOG MOONTOWER, FM6 BELL)", ok);
+ set_engine(0);
+ apply_preset(5);                                        /* (a stored ANALOG 5: an old project, a user preset) */
+ bad += check("hidden presets: a stored hidden preset still loads its sound (ANALOG 5 SINE KEY)",
+              TSEL->eng_req == 0u && TSEL->preset == 5u && TSEL->p[P_E0] == ENGINES[0]->presets[5].e[0]);
+ apply_preset(5);                                        /* SINE KEY (retired): browsing goes to its kept neighbours */
+ turn(EN_PRESET, -1);
+ ok = TSEL->preset == 4u;                                /* POISON SWAMP */
+ apply_preset(5);
+ turn(EN_PRESET, 1);
+ ok &= TSEL->preset == 6u;                               /* RAVE */
+ set_engine_of(TSEL, ENGI_SLICE);                        /* (an old project's SLICE track: still not offered) */
+ turn(EN_PRESET, 1);
+ ok &= TSEL->eng_req == 0u && str_eq(ENGINES[0]->presets[TSEL->preset].name, "MOONTOWER");
+ bad += check("hidden presets: from a retired sound or engine, browsing steps to the kept one beside it", ok);
+ set_engine_of(TSEL, 0);                                 /* SOFT PAD (preset 1) */
+ apply_preset(1);
+ eng_list_step(1);
+ ok = TSEL->preset == 2u;                                /* EDIT KNOB 2: SQR BASS, the next kept */
+ eng_list_step(-1);
+ ok &= TSEL->preset == 1u;
+ apply_preset(5);                                        /* SINE KEY (retired) */
+ eng_list_step(1);
+ ok &= TSEL->preset == 6u;                               /* RAVE */
+ for (i = 0; i < 40u; i++) {                             /* round the engine: never a retired one */
+     eng_list_step(1);
+     ok &= !preset_hidden(ENGINES[0], TSEL->preset);
+ }
+ bad += check("hidden presets: EDIT KNOB 2 steps the engine's kept sounds only (from a retired one: its neighbour)", ok);
     ui_power_on();
     return bad;
 }

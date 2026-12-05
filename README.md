@@ -18,6 +18,7 @@ Everything Felucca and GHOULBOX do still works: four tracks, a 64-step sequencer
 effects, the web editor and backups, the hall reverb, TAPE and CRSH, the drone latch, the hurdy-gurdy, KEYS layer and
 split, DREAM (a page that composes and evolves patterns in key). On top of them:
 
+- DRUM-X (from Jiant-FM)
 - **Five power-on scenes** (MENU > SYSTEM > SCENE): **LABYRINTH** (the default: an industrial crawl in A minor, 90 BPM),
   **RUINS** (a King's Field drone, 44 BPM), **SHRINE** (organ, frozen clouds, a bowed psaltery and a flute that
   passes for a mellotron, 48 BPM), **GOTHIC** (virginal, pipe organ and harmonium, 66 BPM) and **BLANK** (LABYRINTH's
