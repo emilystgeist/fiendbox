@@ -1510,7 +1510,6 @@ static int test_categories(void)
         preset_pos(&n_other);
         bad += check("  OTHER holds kept sounds (HARP)", n_other >= 1u);
     }
-#endif
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
         persist_t p;
         list_set(1u + CAT_PAD);
