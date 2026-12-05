@@ -2289,8 +2289,9 @@ static void draw_graph(void)
             break;
         case GR_DXIMG:
         case GR_DXSND:
+            cv_oy = 76;
             graph_grid(t, c);
-            break;
+            break; 
         case GR_EVENTS:
             cv_oy = 0;
             graph_events();
