@@ -2288,10 +2288,25 @@ static void draw_graph(void)
             graph_pats();
             break;
         case GR_DXIMG:
-        case GR_DXSND:
-            cv_oy = 76;
-            graph_grid(t, c);
-            break; 
+        case GR_DXSND: {
+            static const char *const W[4] = {"SIN", "FM", "MTL", "BEL"}, *const F[3] = {"LP", "BP", "HP"};
+            uint32_t l, m = dx_kit[dx_ui_lane & 7u].mode;
+            char mb[12];
+            for (l = 0; l < 8u; l++) {
+                int32_t px = 12 + (int32_t)(l % 4u) * 55, py = 12 + (int32_t)(l / 4u) * 34;
+                int sel = l == (dx_ui_lane & 7u);
+                uint16_t bg = sel ? c : T_RAISE, fg = sel ? T_BG : T_TEXT;
+                cv_rrect(px, py, 51, 28, 4, bg, T_SURF);
+                cv_text_on(px + 18, py + 7, &AF_S, drum_lane_abbr(t, l), fg, bg);
+            }
+            str_cpy(mb, W[m & 3u], sizeof mb);
+            str_cpy(mb + str_len(mb), " ", sizeof mb - str_len(mb));
+            str_cpy(mb + str_len(mb), F[((m >> 2) & 3u) % 3u], sizeof mb - str_len(mb));
+            if ((m >> 4) & 1u) str_cpy(mb + str_len(mb), "+", sizeof mb - str_len(mb));
+            cv_text_on(14, 86, &AF_S, dx_ui_side ? "SIDE B" : "SIDE A", T_MID, T_SURF);
+            cv_text_on(76, 86, &AF_S, mb, c, T_SURF);
+            break;
+        }
         case GR_EVENTS:
             cv_oy = 0;
             graph_events();
