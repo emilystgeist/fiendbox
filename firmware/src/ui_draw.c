@@ -988,6 +988,14 @@ static void draw_columns(void)
                     k != EVK_ADD ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
         return;
     }
+    if (cur_page()->graph == GR_DXSND) {
+        dx_cards(cur_page());
+        return;
+    }
+    if (DX_KIT3(cur_page())) {
+        dx_kit3_cards();
+        return;
+    }
     if (cur_page()->graph == GR_TOOLS) {
         static const char *const labels[] = {"PAT", "SOUND", "SEC", "SONG"};
         static const uint8_t icons[] = {ICON_AUTO, ICON_AUTO, ICON_X_SONG, ICON_X_SONG};   /* ROW, SONG: the song's */

@@ -819,6 +819,14 @@ static void edit_param(uint32_t slot, int32_t steps)
         ev_knob(slot, steps);
         return;
     }
+    if (pg->graph == GR_DXSND) {
+        dx_knob(pg, slot, steps);
+        return;
+    }
+    if (DX_KIT3(pg)) {
+        dx_kit3_knob(slot, steps);
+        return;
+    }
     if (pg->graph == GR_SONG) {                       /* KNOB 1 SECTION, 2 TRACK, 3 PAT (A..D, -), 4 REPS */
         chain_row_t *r;
         if (slot == 0u) {
@@ -1823,3 +1831,4 @@ timeout:
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }
+#include "ui_dx.c"

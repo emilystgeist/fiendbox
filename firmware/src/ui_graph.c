@@ -1127,6 +1127,9 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_EVENTS)                      /* AUTOMATION: the rows, the one selected, + ADD's place, PLAY,
                                                       * QUANTIZE */
         h = (h ^ ev_sig()) * 16777619u;
+    if (pg->graph == GR_DXSND || DX_KIT3(pg))
+        h ^= dx_sig();
+
 #if FELUCCA_SLICE
     if (pg->graph == GR_SLICES && slice_page_ok()) h ^= slice_sig();
 #endif
@@ -2283,6 +2286,10 @@ static void draw_graph(void)
         case GR_PATS:
             cv_oy = 0;
             graph_pats();
+            break;
+        case GR_DXIMG:
+        case GR_DXSND:
+            graph_grid(t, c);
             break;
         case GR_EVENTS:
             cv_oy = 0;

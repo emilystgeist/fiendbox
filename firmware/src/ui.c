@@ -380,6 +380,8 @@ static uint32_t layer_btn(void);
  * track's (its patch's operators, ui_fm6op.c) */
 static int page_visible(uint32_t i)
 {
+    if (PAGES[i].graph == GR_DXSND || PAGES[i].graph == GR_DXIMG)
+        return drum_track(TSEL);
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return TSEL->eng_req % NENGINES == ENGI_DRUM;
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)
@@ -1562,6 +1564,19 @@ static void track_select(uint32_t i)
 #include "ui_slice.c"                             /* EDIT > SLICES: SLICE's slices by hand (an action page too) */
 #include "ui_events.c"                            /* SEQ > AUTOMATION: locks, events, CHANCE, RATCH as a list (an action page) */
 #include "dream.c"                                 /* GHOULBOX 2.3: HOME > DREAM, generative ambient */
+
+static uint8_t dx_ui_lane, dx_ui_side;
+static uint32_t dx_pagen(const page_t *pg)
+{
+    return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
+}
+static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
+static void dx_cards(const page_t *pg);
+static void dx_kit3_knob(uint32_t k, int32_t s);
+#define DX_KIT3(pg) ((pg)->graph == GR_DXIMG)
+static void dx_kit3_cards(void);
+static uint32_t dx_sig(void);
+
 
 /* ---------------------------------------------------- action pages --- */
 /* Pages whose purpose is an action (SAVE > USER, PHRASES, PROJECT, TOOLS, EDIT > SLICES, SEQ > AUTOMATION): the knobs pick,
