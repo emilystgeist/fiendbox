@@ -3284,8 +3284,10 @@ static int test_layer(void)
     key_up(white(9)); key_down(white(10)); frame();
     ok &= perf_held == PF_BIT(PF_FLG) && (kb_layer >> white(10)) & 1u && !gates();   /* (1.2: B4 FLANGER, C5 PHASER) */
     key_up(white(10)); key_down(white(12)); frame();
-    ok &= !perf_held && (kb_layer >> white(12)) & 1u && !gates();
-    key_up(white(12)); btn_up(B_FX); frame();
+    ok &= perf_held == PF_BIT(PF_S8) && (kb_layer >> white(12)) & 1u && !gates();
+    key_up(white(12)); key_down(key_at(1, 4)); frame();
+    ok &= !perf_held && (kb_layer >> key_at(1, 4)) & 1u && !gates();
+    key_up(key_at(1, 4)); btn_up(B_FX); frame();
     bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 nothing; FX let go: K4 0",
                  ok && !perf_held && !ui.layer && !perf_k[3] && mo_w == mo);
     /* REVERB > TYPE (FX family, global): ROOM / SPRING / HALL on KNOB 1 (HALL at power-on since 1.2), kept by a
@@ -3410,10 +3412,8 @@ static int test_layer(void)
         a = leds_at(0); b2 = leds_at(250);
         k = white(1);
         ok = ((a >> k) & 1u) && ((b2 >> k) & 1u);                    /* held: lit */
-        for (i = 0; i < 12u; i++)                                     /* the other effects (F3 .. C5): breathe */
-            ok &= i == 1u || ((a ^ b2) >> white(i)) & 1u;
-        for (i = 12; i < 16u; i++)                                    /* D5 .. G5: no effect, dark */
-            ok &= !((a | b2) >> white(i) & 1u);
+        for (i = 0; i < 16u; i++)                                     /* the other effects (F3 .. G5): breathe */
+        ok &= i == 1u || ((a ^ b2) >> white(i)) & 1u;
         ok &= ((a ^ b2) >> key_at(1, 0)) & 1u && !((a | b2) >> key_at(1, 4) & 1u);   /* a mute breathes, a spare black dark */
         song.g[G_BPM] = 72;
         a = leds_at(0); b2 = leds_at(250);
@@ -7307,13 +7307,18 @@ static int test_fx_map(void)
     snd = TSEL->preset | (uint32_t)TSEL->eng_req << 8;
     btn_down(B_FX); key_down(b4); frame();
     ok = perf_held == PF_BIT(PF_FLG) && ui.layer == LAYER_FX;
-    turn(EN_PRESET, 1); keyboard_block();               /* (keyboard_block: the ISR's next block) */
+     turn(EN_PRESET, 1); keyboard_block();               /* (keyboard_block: the ISR's next block) */
     ok &= perf_map[10] == PF_PHS && perf_held == PF_BIT(PF_PHS) && msg_is("B4 PHASER");
+    for (p = PF_PHS + 1u; p < PF_NFX; p++)
+     turn(EN_PRESET, 1);
     turn(EN_PRESET, 1); keyboard_block();               /* past the last: NONE */
     ok &= perf_map[10] == PF_N && !perf_held && msg_is("B4 NONE") && (kb_layer >> b4) & 1u;
     turn(EN_PRESET, 1); keyboard_block();               /* round: the first */
     ok &= perf_map[10] == PF_R8 && perf_held == PF_BIT(PF_R8);
-    turn(EN_PRESET, -1); turn(EN_PRESET, -1); keyboard_block();
+    turn(EN_PRESET, -1); turn(EN_PRESET, -1);
+    for (p = PF_PHS + 1u; p < PF_NFX; p++)
+     turn(EN_PRESET, -1);
+    keyboard_block();
     ok &= perf_map[10] == PF_PHS && perf_held == PF_BIT(PF_PHS) && lys.rp_dirty;
     ok &= (TSEL->preset | (uint32_t)TSEL->eng_req << 8) == snd && !gates();
     bad += check("  FX + B4 held + PRESETS: PHASER, NONE, round to REPEAT 1/8 and back, each held at once; no sound load", ok);
@@ -7368,7 +7373,7 @@ static int test_fx_map(void)
     ok &= !ui.lock && !perf_held;
     bad += check("  locked (FX double tap): G3 held + PRESETS: REPEAT 1/32; EDIT: 1/16, the lock stays; no key: EDIT closes it", ok);
     {   /* the cells name what the keys hold: G3 "1/8" now, B4 FLNG */
-        ok = str_eq(PF_CELL[perf_map[1]], "1/8") && str_eq(PF_CELL[perf_map[10]], "FLNG") && perf_map[12] == PF_N;
+        ok = str_eq(PF_CELL[perf_map[1]], "1/8") && str_eq(PF_CELL[perf_map[10]], "FLNG") && str_eq(PF_CELL[perf_map[12]], "ST 8");
         bad += check("  the map's cells: G3 1/8 (remapped), B4 FLNG, D5 empty", ok);
     }
     memset(fx_keys, 0, 10);
@@ -7405,7 +7410,7 @@ static int test_fx_latch(void)
     frame();                                                      /* (ui_input hands the setting to the ISR) */
     btn_down(B_FX); key_down(lpf); frame(); key_up(lpf); frame();
     turn(EN_K2, 30);
-    ok = perf_latched == PF_BIT(PF_LPF) && !perf_held && ui.layer == LAYER_FX && str_eq(layer_head(), "[FX] LATCH") &&
+    ok = perf_latched == PF_BIT(PF_LPF) && !perf_held && ui.layer == LAYER_FX && str_eq(layer_head(), "[FX] LATCH ALL") &&
          (layer_leds(0) >> lpf) & 1u;
     btn_up(B_FX); frame();
     ok &= perf_latched == PF_BIT(PF_LPF) && perf_k[1] == 30 && !ui.layer;

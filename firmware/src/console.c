@@ -199,6 +199,13 @@ static void con_status(void)
     con_kv("cpu_pct", (int32_t)(song.cpu_q8 * 100u / 256u));
     con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
     con_kv("audio_late", (int32_t)felucca_dbg.late);
+    con_kv("cpu_pct", (int32_t)(song.cpu_q8 * 100u / 256u));
+    con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
+    con_kv("audio_late", (int32_t)felucca_dbg.late);
+    con_kv("cpu1_ready", (int32_t)fm1_cpu1_ready);
+    con_kv("cpu1_jobs", (int32_t)fm1_smp_jobs);
+    con_kv("cpu1_wait_us", (int32_t)fm1_smp_last_us);
+    con_kx("c1_con", fm1_smp_dbg_c1con);
     con_kv("voices_shed", (int32_t)shed_count);
     con_kv("voices_given_up", (int32_t)voice_kills);
     con_kv("track", (int32_t)song.sel + 1);

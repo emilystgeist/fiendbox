@@ -31,6 +31,8 @@ static struct { volatile uint32_t notes, buttons; uint32_t frames, enc_dfr[7]; }
 #include "../firmware/src/core.h"
 #include "../firmware/src/engines.c"
 #include "../firmware/src/params.c"
+#define FELUCCA_SMP 1
+#include "../firmware/hal/fm1_smp.h"
 #include "../firmware/src/mod.c"
 #include "../firmware/src/voice.c"
 #include "../firmware/src/slicer.c"

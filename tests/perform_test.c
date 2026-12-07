@@ -418,8 +418,8 @@ static int test_keys(void)
             ok &= !kb_layer && !perf_held && mo_w == mo0;
         }
         fm1_in.buttons = 0;
-        bad += check("the keys without an effect (4 white from D5, 7 black from D#4): silent, nothing held",
-                     ok && assigned == 0xD5BFFu);   /* F3 .. C5 but D#4 F#4 G#4 A#4 */
+        bad += check("the keys without an effect (7 black from D#4): silent, nothing held",
+                     ok && assigned == 0x5AD5BFFu);   /* F3 .. C5 but D#4 F#4 G#4 A#4 */
         kb_mask = perf_mask = 0;
     }
     usb.config = 0;
@@ -908,9 +908,9 @@ static int test_map(void)
     memset(b, 0, sizeof b);
     for (p = 0; p < PF_KEYS; p++)                       /* all 0 (every setting before 1.2): the default */
         ok &= perf_map_of(b, p) == PF_DEF[p];
-    bad += check("map: settings of 0 (before 1.2) read as the default (1.1.5's ten, FLANGER, PHASER, 4 none)",
-                 ok && PF_DEF[10] == PF_FLG && PF_DEF[11] == PF_PHS && PF_DEF[12] == PF_N && PF_DEF[0] == PF_R8);
-    ok = 1;
+    bad += check("map: settings of 0 (before 1.2) read as the default (1.1.5's ten, FLANGER, PHASER, 4 PFX)",
+                 ok && PF_DEF[12] == PF_S8 && PF_DEF[13] == PF_S16 && PF_DEF[14] == PF_ARP && PF_DEF[15] == PF_RND);
+                ok = 1;
     for (p = 0; p < PF_KEYS; p++)                       /* any effect (or none) on any key, the others untouched */
         for (e = 0; e <= PF_NFX; e++) {
             uint32_t ee = e < PF_NFX ? e : PF_N;

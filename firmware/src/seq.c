@@ -623,6 +623,11 @@ static uint8_t kb_fx[27];
 static __attribute__((noinline)) void perf_key_press(uint32_t k, int down)
 {
     uint32_t e, j;
+    if (key_black(k) && key_place(k) == 7u) {
+        if (down)
+            pfx_tgt = (uint8_t)((pfx_tgt + 1u) % 3u);
+        return;
+    }
     if (down) {
         e = perf_key(k);
         kb_fx[k] = (uint8_t)(e + 1u);
@@ -638,7 +643,6 @@ static __attribute__((noinline)) void perf_key_press(uint32_t k, int down)
             return;
     perf_press(e, 0);
 }
-
 /* the map changed (ui_layer.c: PRESETS with a key held, EDIT, a settings load): a white key held takes its new
  * effect at once (the old one let go); FX LATCH: a latched effect of the key's becomes the new one */
 static __attribute__((noinline)) void perf_key_remap(void)
@@ -1102,7 +1106,9 @@ static void seq_tick(track_t *t, uint32_t n)
     }
     if (!song.playing)
         return;
-    period = div_samples((uint32_t)t->p[P_SDIV]);
+        period = div_samples((uint32_t)t->p[P_SDIV]);
+    if (t->pfx & PFX_HALF)
+        period *= 2u;
     len = (uint32_t)t->p[P_SLEN];
     len = len ? len : 1u;
     t->seq_pos += n;
@@ -1113,18 +1119,23 @@ static void seq_tick(track_t *t, uint32_t n)
         if (t->seq_pos < cur_len && t->seq_pos != 0x7FFFFFFFu + n)
             break;
         t->seq_pos = t->seq_pos >= 0x7FFFFFFFu ? (chain.running ? chain.carry : 0u) : t->seq_pos - cur_len;
-        t->seq_idx = (uint16_t)((t->seq_idx + 1u) % len);
+        if (t->pfx & PFX_RND) {
+            pfx_seed = pfx_seed * 1664525u + 1013904223u;
+            t->seq_idx = (uint16_t)((pfx_seed >> 16) % len);
+        } else {
+            t->seq_idx = (uint16_t)((t->seq_idx + 1u) % len);
+        }
         rec_hold(t, t->seq_idx, len);
         if (t->p[P_SQNT] && !t->nd_fired)
-            seq_play(t, t->seq_idx, period);        /* QUANTIZE ON: every step on its start, as before 1.2 */
+            seq_play(t, t->seq_idx, period);
         else
             seq_nd_start(t, period, len);
     }
     if (t->rat_left)
         seq_ratchet(t, period);
 }
-
-/* MIDI in: the track a channel plays (0..15): G_ROUTE CH1-4 (0) channels 1..4 their parts (5..16 never get
+ 
+  /* MIDI in: the track a channel plays (0..15): G_ROUTE CH1-4 (0) channels 1..4 their parts (5..16 never get
  * here: midi_event drops them), SEL (1) every channel the selected track; CH5-8 .. CH13-16 (2..4) as CH1-4 on
  * their four channels (midi_base) */
 static uint8_t midi_route;                 /* the G_ROUTE events_block last saw (a change to a block: midi_route_block) */

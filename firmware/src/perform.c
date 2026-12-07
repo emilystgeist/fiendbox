@@ -40,8 +40,10 @@
  * Idle (no key, no knob, no ramp left) every stage is skipped: the output is bit-identical. */
 /* the effects (their numbers are stored: the key map in the settings, ui_layer.c perf_map_put; append-only, before
  * PF_M1), then the mutes of the black keys */
-enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_FLG, PF_PHS, PF_M1,
-       PF_N = PF_M1 + NTRK };
+enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_FLG, PF_PHS,
+       PF_OCTD, PF_OCTU, PF_HALF, PF_DSHT, PF_DLNG, PF_S8, PF_S16, PF_ATK, PF_ARP, PF_RND,
+       PF_M1, PF_N = PF_M1 + NTRK };
+#define PF_MIDI (0x3FFu << PF_OCTD)
 #define PF_NFX PF_M1                          /* the effects a white key can hold */
 #define PF_KEYS 16u                           /* the white keys F3 .. G5 */
 #define PF_BIT(e) (1u << (e))
@@ -70,15 +72,15 @@ enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
 #define PH_FB 13107                           /* .. the feedback, Q15: 0.4 */
 
 /* the white keys' effects by default (1.1.5's ten, then FLANGER and PHASER; PF_N: none) */
+/* main: white key p's effect (PF_N none), from the settings (ui_layer.c) */
 static const uint8_t PF_DEF[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN,
-                                        PF_FLG, PF_PHS, PF_N, PF_N, PF_N, PF_N};
+                                        PF_FLG, PF_PHS, PF_S8, PF_S16, PF_ARP, PF_RND};
 static volatile uint8_t perf_map[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP,
-                                             PF_ODN, PF_FLG, PF_PHS, PF_N, PF_N, PF_N, PF_N};
-                                      /* main: white key p's effect (PF_N none), from the settings (ui_layer.c) */
+                                             PF_ODN, PF_FLG, PF_PHS, PF_S8, PF_S16, PF_ARP, PF_RND};
 static volatile uint8_t perf_remap;   /* main: perf_map changed (seq.c: a key held takes its new effect) */
-
-static volatile uint32_t perf_mask;   /* main: the FX button's bit while its layer may own keys, 0 = none */
 static volatile uint32_t kb_mask;     /* main: the button bits whose hold makes keys a layer's (ui_layer.c), 0 = none */
+static volatile uint32_t perf_mask;   /* main: the FX button's bit while its layer may own keys, 0 = none */
+static volatile uint8_t pfx_tgt;      /* MIDI Punch-In FX target tracks: 0 ALL, 1 SYN, 2 DRM (pfx.c) */
 static volatile uint8_t kb_lock;      /* main: a layer locked open (#83, no button held): 1 keys are the layer's, 2 FX's */
 static volatile uint8_t perf_solo;    /* main: tracks soloed in the GLO layer (the others muted as by a black key) */
 static volatile uint8_t perf_kill;    /* main: every effect off (the menu, a dialog, UBOOT) */
@@ -286,8 +288,9 @@ static void perf_buf_select(uint32_t e)
 /* each block, after the keys (seq.c) and before the parts: what runs, the 1/16, the filters, the mutes.
  * Returns 1 when a stage has something to do */
 static __attribute__((noinline)) int perf_begin(uint32_t n)
-{
+{   
     uint32_t held = perf_kill ? 0u : (perf_held | perf_latched | (perf_solo ? (~(uint32_t)perf_solo & 15u) << PF_M1 : 0u)) & perf_avail();
+    held = (held & 0xFFFu) | (((held >> 22) & 0xFu) << 22);
     uint32_t q, k, ph0, bnd;
     int32_t m;
     if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle: the clock only */

@@ -22,7 +22,7 @@
 #endif
 #include "fl_jedec.h"                  /* FIENDBOX: the flash chips the app accepts */
 #ifndef FIENDBOX_VERSION
-#define FIENDBOX_VERSION "0.6"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
+#define FIENDBOX_VERSION "0.7"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
 #endif
 #define NENGINES 15u             /* SLICE 13 (reserved without FELUCCA_SLICE: never offered), GURDY 14 (GHOULBOX):
                                   * every engine keeps its number in every build */
@@ -384,12 +384,23 @@ typedef struct track {
     /* modulation matrix (mod.c): MIDI performance controllers of the track's channel, 0..127 */
     uint8_t mw, at;              /* CC1 mod wheel, channel aftertouch */
     uint8_t ex_off;              /* 127 - CC11 expression (0: full, the MIDI default) */
+             /* the amp envelope of voice m_vi, last block (Q15) */
     uint8_t m_vel, m_key, m_vi;  /* the latest note-on: velocity, note, voice index (per-block destinations) */
     uint8_t sp_alt;              /* SPREAD: the side the next voice starts on (alternating, voice.c voice_start) */
     int16_t m_rnd;               /* .. its RAND */
     int32_t m_env;               /* the amp envelope of voice m_vi, last block (Q15) */
+    /* MIDI Punch-In FX (pfx.c) */
+    uint8_t pfx;                 /* PFX_* */
+    int16_t pfx_pit;             /* OCT- / OCT+: 1/16 semitones on every voice */
+    int16_t pfx_rpit;            /* RANDOM: the next note's offset (1/16 semitones) */
+    uint8_t pfx_ln[4], pfx_lv[4], pfx_lnn;   /* last notes struck together (STUTTER / ARP) */
+    uint32_t pfx_lblk;           /* .. the block they were struck in */
+    uint8_t pfx_sn[4], pfx_snn;  /* notes a repeat holds now */
+    uint8_t pfx_si;              /* ARP: the next of them */
+    uint32_t pfx_sc;             /* samples since the last repeat */
 } track_t;
 
+enum { PFX_RND = 1, PFX_HALF = 2, PFX_REP = 4, PFX_DEC = 8, PFX_ATK = 16 };   /* (track_t.pfx) */
 typedef struct {
     int16_t g[G_COUNT];
     uint8_t playing, seq_mode;

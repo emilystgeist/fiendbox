@@ -19,6 +19,7 @@
 #pragma once
 #include <stdint.h>
 #include "fm1_cc.h"
+#include "fm1_time.h"
 
 #define FM1_P33_CON (*(volatile uint32_t *)0x13E08u)
 #define FM1_P33_DAT (*(volatile uint32_t *)0x13E0Cu)
@@ -76,6 +77,28 @@ static uint8_t fm1_p33_read(uint32_t a)
 static void fm1_p33_write(uint32_t a, uint8_t d) { fm1__p33_op(0, a, d); }
 static void fm1_p33_or(uint32_t a, uint8_t d) { fm1__p33_op(1, a, d); }
 static void fm1_p33_and(uint32_t a, uint8_t d) { fm1__p33_op(2, a, d); }
+//
+static uint32_t fm1_vdc14(void) { return fm1_p33_read(0x06u) & 7u; }
+static void fm1_vdc14_raise(uint32_t level)
+{
+    uint32_t v = fm1_vdc14();
+    while (v < level && v < 7u) {
+        v++;
+        fm1_p33_write(0x06u, (uint8_t)((fm1_p33_read(0x06u) & ~7u) | v));
+        fm1_delay_us(100);
+    }
+}
+static uint32_t fm1_sysvdd(void) { return fm1_p33_read(0x09u) & 15u; }
+static void fm1_sysvdd_raise(uint32_t level)
+{
+    uint32_t v = fm1_sysvdd();
+    while (v < level && v < 15u) {
+        v++;
+        fm1_p33_write(0x09u, (uint8_t)((fm1_p33_read(0x09u) & ~15u) | v));
+        fm1_delay_us(100);
+    }
+}
+//
 
 /* ------------------------------------------------------------ watchdog --- */
 #define FM1_P3_WDT_CON 0x80u
@@ -106,10 +129,38 @@ static void fm1_reset_reason(void)
     fm1_boot.rst_src = FM1_RST_SRC;
     fm1_boot.wdt_con = fm1_p33_read(FM1_P3_WDT_CON);
 }
+//
+static volatile uint8_t fm1_cpu1_ready;
 
+FM1_INLINE void fm1_smp_stop(void)
+{
+    uint32_t locked = !(*(volatile uint32_t *)0x1EEE240u & 1u), en, bus = 0x003F0030u;
+    volatile uint32_t n;
+    __asm__("" : "+r"(bus));
+    if (locked)
+        *(volatile uint32_t *)0x1EEE240u = 0xE7u;
+    en = *(volatile uint32_t *)0x1EEE340u;
+    *(volatile uint32_t *)0x1EEE340u = en & ~bus;
+    __asm__ volatile("csync" ::: "memory");
+    *(volatile uint32_t *)0x1EEE004u |= 2u;
+    *(volatile uint32_t *)0x1EEE004u &= ~8u;
+    __asm__ volatile("csync" ::: "memory");
+    for (n = 0; n < 256u; n++)
+        ;
+    *(volatile uint32_t *)0x1EEE248u = bus;
+    __asm__ volatile("csync" ::: "memory");
+    *(volatile uint32_t *)0x1EEE340u = en;
+    if (locked && (*(volatile uint32_t *)0x1EEE240u & 1u))
+        *(volatile uint32_t *)0x1EEE240u = 0xE7u;
+    fm1_cpu1_ready = 0;
+    __asm__ volatile("csync" ::: "memory");
+}
+
+//
 static void fm1_reboot(void)
 {
     __asm__ volatile("cli");
+    fm1_smp_stop();
     fm1_p33_or(FM1_P3_PR_PWR, 0x10);
     for (;;)
         ;
@@ -120,6 +171,7 @@ static void fm1_enter_uboot(void)
     static const char k[16] = "usb_update_mode";
     uint32_t i;
     __asm__ volatile("cli");
+    fm1_smp_stop();
     /* CPU0 write limits (fm1_guard.h) may cover the mailbox: drop them all */
     if (!(*(volatile uint32_t *)0x1EEE240u & 1u))
         *(volatile uint32_t *)0x1EEE240u = 0xE7u;
@@ -142,6 +194,7 @@ FM1_INLINE void fm1_enter_update(const uint8_t *parm)
 {
     uint32_t i;
     __asm__ volatile("cli");
+    fm1_smp_stop();
     if (!(*(volatile uint32_t *)0x1EEE240u & 1u))       /* drop CPU0 write limits, as fm1_enter_uboot */
         *(volatile uint32_t *)0x1EEE240u = 0xE7u;
     *(volatile uint32_t *)0x1EEE348u = 0;

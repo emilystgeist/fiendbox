@@ -59,7 +59,7 @@ static uint32_t mod_param(uint32_t d)
     return MD_ENGINE(d) ? P_E0 + d - MD_E1 : ID[d];
 }
 
-static struct {                  /* the part in mix_part (one at a time) */
+typedef  struct {                  /* the part in mix_part (one per core) */
     uint8_t on;                  /* a slot is active: track_render calls mod_voice */
     uint8_t amp;                 /* an AMP slot: the voice gain applies */
     uint8_t nv, nk;              /* voice terms, per-block parameters held */
@@ -69,7 +69,10 @@ static struct {                  /* the part in mix_part (one at a time) */
     int8_t vamt[NMSLOT];
     uint8_t kid[NMSLOT];         /* per-block: the parameter, its stored value */
     int16_t keep[NMSLOT];
-} mod;
+} mod_state_t;
+static mod_state_t mod_core[2];
+#define mod (mod_core[fm1_cpu_id()])
+
 
 static uint32_t mod_seed = 0x2545F491u;
 static int16_t mod_rand(void)    /* RAND of a note-on: xorshift32, bipolar */
@@ -153,38 +156,39 @@ static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
+    mod_state_t *mc = &mod_core[fm1_cpu_id()];
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT];
     uint32_t k, j;
-    mod.on = 0;
+    mc->on = 0;
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
     if (k == NMSLOT)
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
-    mod.on = 1;
-    mod.amp = 0;
-    mod.nv = mod.nk = 0;
-    mod.pit = mod.cut = mod.shp = 0;
-    mod.gain = 32767;
-    mod.ldep = mod_depth(t, lfo);                       /* DEPTH first: the other slots see the LFO it leaves */
-    if (mod.ldep < 32767)
-        lfo = mulq15(lfo, mod.ldep);
+    mc->on = 1;
+    mc->amp = 0;
+    mc->nv = mc->nk = 0;
+    mc->pit = mc->cut = mc->shp = 0;
+    mc->gain = 32767;
+    mc->ldep = mod_depth(t, lfo);                       /* DEPTH first: the other slots see the LFO it leaves */
+    if (mc->ldep < 32767)
+        lfo = mulq15(lfo, mc->ldep);
     for (; k < NMSLOT; k++) {
         uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
         int32_t a = p[P_M1AMT + 3u * k], x;
         if (!s || !d || !a || s >= MS_N || d >= MD_N || d == MD_DEPTH)
             continue;
         if (d <= MD_AMP) {                              /* per voice */
-            mod.amp |= d == MD_AMP;
+            mc->amp |= d == MD_AMP;
             if (MS_VOICE(s)) {
-                mod.vsrc[mod.nv] = (uint8_t)s;
-                mod.vdst[mod.nv] = (uint8_t)d;
-                mod.vamt[mod.nv++] = (int8_t)a;
+                mc->vsrc[mc->nv] = (uint8_t)s;
+                mc->vdst[mc->nv] = (uint8_t)d;
+                mc->vamt[mc->nv++] = (int8_t)a;
             } else {                                    /* (a UNI LFO, 0..1, takes AMP as ENV does) */
-                mod_voice_add(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, d, mod_tsrc(t, s, lfo), a, &mod.pit, &mod.cut,
-                              &mod.shp, &mod.gain);
+                mod_voice_add(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, d, mod_tsrc(t, s, lfo), a, &mc->pit, &mc->cut,
+                              &mc->shp, &mc->gain);
             }
             continue;
         }
@@ -192,21 +196,21 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
             uint32_t id = mod_param(d);
             const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
             x = mod_tsrc(t, s, lfo);
-            for (j = 0; j < mod.nk && mod.kid[j] != id; j++)
+            for (j = 0; j < mc->nk && mc->kid[j] != id; j++)
                 ;
-            if (j == mod.nk) {
-                mod.kid[j] = (uint8_t)id;
-                mod.keep[j] = p[id];
+            if (j == mc->nk) {
+                mc->kid[j] = (uint8_t)id;
+                mc->keep[j] = p[id];
                 off[j] = 0;
-                mod.nk++;
+                mc->nk++;
             }
             off[j] += (((x * a) >> 6) * (pd->max - pd->min)) >> 15;
         }
     }
-    for (j = 0; j < mod.nk; j++) {
-        uint32_t id = mod.kid[j];
+    for (j = 0; j < mc->nk; j++) {
+        uint32_t id = mc->kid[j];
         const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
-        t->p[id] = (int16_t)clamp(mod.keep[j] + off[j], pd->min, pd->max);
+        t->p[id] = (int16_t)clamp(mc->keep[j] + off[j], pd->min, pd->max);
     }
     return 1;
 }
@@ -214,10 +218,11 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
 /* after the part's block (when mod.on): the stored values back */
 static __attribute__((noinline)) void mod_end(track_t *t)
 {
+    mod_state_t *mc = &mod_core[fm1_cpu_id()];
     uint32_t j;
-    for (j = 0; j < mod.nk; j++)
-        t->p[mod.kid[j]] = mod.keep[j];
-    mod.on = 0;
+    for (j = 0; j < mc->nk; j++)
+        t->p[mc->kid[j]] = mc->keep[j];
+    mc->on = 0;
 }
 
 /* a voice's modulation (voice.c track_render, when mod.on), onto its vmod_t m as track_render made it:
@@ -225,14 +230,15 @@ static __attribute__((noinline)) void mod_end(track_t *t)
  * fixed routings can reach), the amplitude (and v->env_out, the next block's start). env: its envelope */
 static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *m, int32_t fine)
 {
-    int32_t pit = mod.pit, cut = mod.cut, shp = mod.shp, gain = mod.gain, env = m->envq15;
+    mod_state_t *mc = &mod_core[fm1_cpu_id()];
+    int32_t pit = mc->pit, cut = mc->cut, shp = mc->shp, gain = mc->gain, env = m->envq15;
     uint32_t k;
     if (v == &t->v[t->m_vi])
         t->m_env = env;                                 /* ENV of the latest note, for per-block destinations */
-    for (k = 0; k < mod.nv; k++) {
-        uint32_t s = mod.vsrc[k];
+    for (k = 0; k < mc->nv; k++) {
+        uint32_t s = mc->vsrc[k];
         int32_t x = s == MS_ENV ? env : s == MS_VEL ? v->mvel * 258 : s == MS_KEY ? mod_key(v->note) : v->mrnd;
-        mod_voice_add(s, mod.vdst[k], x, mod.vamt[k], &pit, &cut, &shp, &gain);
+        mod_voice_add(s, mc->vdst[k], x, mc->vamt[k], &pit, &cut, &shp, &gain);
     }
     if (pit) {
         m->pitch16 = clamp(m->pitch16 + pit, 0, 2047);
@@ -242,7 +248,7 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     }
     m->cutoff = clamp(m->cutoff + cut, -150 * 256, 150 * 256);
     m->shape = clamp(m->shape + shp, -62 * 256, 190 * 256);
-    if (mod.amp) {
+    if (mc->amp) {
         m->amp1 = mulq15(m->amp1, gain);
         v->env_out = m->amp1;
     }

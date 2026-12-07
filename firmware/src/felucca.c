@@ -36,7 +36,7 @@
 #define FELUCCA_ID "FM-1_666005"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v1.4.1" /* shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "0.7" /* shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
@@ -48,6 +48,8 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#define FELUCCA_SMP 1
+#include "fm1_smp.h"
 #include "fm1_input.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"

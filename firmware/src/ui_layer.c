@@ -118,7 +118,12 @@ static uint32_t layer_bits(void)
     return m;
 }
 static uint32_t layer_btn(void) { return LAYERS[ui.layer % LAYER_N].btn; }
-static const char *layer_head(void) { return ui.layer == LAYER_FX && perf_latch_on ? "[FX] LATCH" : LAYERS[ui.layer % LAYER_N].head; }
+static const char *layer_head(void)
+{
+    static const char *const H[2][3] = {{"[FX] ALL", "[FX] SYN", "[FX] DRM"},
+                                        {"[FX] LATCH ALL", "[FX] LATCH SYN", "[FX] LATCH DRM"}};
+    return ui.layer == LAYER_FX ? H[perf_latch_on ? 1 : 0][pfx_tgt % 3u] : LAYERS[ui.layer % LAYER_N].head;
+}
 static uint32_t layer_open(void) { return ui.ly && (ui.ly_t0 & LY_OPEN) && ly_down(ui.ly) && layer_allowed() ? ui.ly : 0u; }
 static int layer_set_open(void)                 /* (FX LATCH: FX is one too, OCT- turns all off) */
 {
@@ -456,9 +461,11 @@ static void rec_key(uint32_t p)
 
 /* FX: the effects' names (the message; NONE: PF_N) and the map's cells' */
 static const char *const PF_NAME[PF_NFX + 1] = {"REPEAT 1/8", "REPEAT 1/16", "REPEAT 1/32", "REVERSE", "LPF", "HPF",
-    "TAPE STOP", "FREEZE", "OCT UP", "OCT DN", "FLANGER", "PHASER", "NONE"};
+    "TAPE STOP", "FREEZE", "OCT UP", "OCT DN", "FLANGER", "PHASER",
+    "NOTE OCT-", "NOTE OCT+", "1/2 TEMPO", "DECAY-", "DECAY+", "STUT 1/8", "STUT 1/16", "ATK+", "ARP / FILL", "RANDOM",
+    "NONE"};
 static const char *const PF_CELL[PF_NFX] = {"1/8", "1/16", "1/32", "REV", "LPF", "HPF", "STOP", "FRZ", "OCT+", "OCT-",
-    "FLNG", "PHSR"};
+    "FLNG", "PHSR", "N-OCT", "N+OCT", "1/2", "DEC-", "DEC+", "ST 8", "ST16", "ATK+", "ARP", "RND"};
 static const char W_NOTE[16] = {'F', 'G', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'A', 'B', 'C', 'D', 'E', 'F', 'G'};
 /* each pass: the map from the settings to the ISR (a change: seq.c makes a key held take its new effect) */
 static void fx_map_sync(void)
@@ -820,9 +827,14 @@ static uint32_t layer_leds(uint32_t *br)
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), b = (uint32_t)key_black(k), on = 0, can = 0, e;
         if (l == LAYER_FX) {                            /* effects breathe, held lit, a too-long REPEAT dark */
-            e = perf_key(k);
-            can = e < PF_N && ((ok >> e) & 1u);
-            on = can && ((held >> e) & 1u);
+            if (b && p == 7u) {
+                on = pfx_tgt != 0u;
+                can = 1u;
+            } else {
+                e = perf_key(k);
+                can = e < PF_N && ((ok >> e) & 1u);
+                on = can && ((held >> e) & 1u);
+            }
         } else if (l == LAYER_GLO) {                    /* sounding lit; SOLO held lit, the others, C4, F4 breathe */
             e = p - GLO_LT;                             /* (LATCH: on lit, off breathes, a DRUM track dark) */
             on = b ? (p < NTRK && glo_sounding(p)) || (e < NTRK && ((lt >> e) & 1u)) : p < NTRK && ((lys.solo >> k) & 1u);
@@ -958,7 +970,7 @@ static void layer_fx(void)
     for (p = 0; p < PF_KEYS; p++) {                     /* the white keys F3 .. G5, 4 a row: the effect each holds */
         e = perf_map[p];
         st = p == ed ? LS_SEL : e >= PF_NFX || !((ok >> e) & 1u) ? LS_DIM : !((held >> e) & 1u) ? LS_OFF
-           : (act >> e) & 1u ? LS_HELD : LS_WAIT;       /* (the key PRESETS assigns: the selection's fill) */
+           : ((act | PF_MIDI) >> e) & 1u ? LS_HELD : LS_WAIT; /* (the key PRESETS assigns: the selection's fill) */
         n[0] = W_NOTE[p];
         lcell(LC_X(p % 4u), 4 + (LF_H + 4) * (int32_t)(p / 4u), LF_H, n, 0, 0, e < PF_NFX ? PF_CELL[e] : "", st, 0);
     }

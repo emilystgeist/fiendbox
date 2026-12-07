@@ -290,7 +290,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->stage = 1;
     v->age = ++vage;
     v->tfine = (int8_t)temper(t->p, note, &v->pitch16);   /* GHOULBOX: TEMP (EQUAL: 0, 0) */
-    v->pitch16 += (int32_t)note * 16;
+    v->pitch16 += (int32_t)note * 16 + t->pfx_rpit;
     v->mvel = t->m_vel;                                 /* mod.c: the note's VEL and RAND */
     v->mrnd = t->m_rnd;
     t->m_vi = (uint8_t)(v - t->v);
@@ -346,7 +346,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
             v->tfine = (int8_t)temper(t->p, note, &v->pitch16);
-            v->pitch16 += (int32_t)note * 16;
+            v->pitch16 += (int32_t)note * 16 + t->pfx_rpit;
             v->mvel = t->m_vel;
             v->mrnd = t->m_rnd;
             if (vel > v->vel && nv == 1u)
@@ -381,15 +381,16 @@ static void mono_remove(track_t *t, uint32_t note)
             t->mono_stack[k++] = t->mono_stack[j];
     t->nmono = (uint8_t)k;
 }
-
+static int pfx_note(track_t *t, uint32_t note, uint32_t vel);
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
     if (t->p[P_MUTE])
         return;
+    if (pfx_note(t, note, vel))
+        return;
     if (t->xf_on || t->eng_req != t->engine) {          /* engine switch under way: after the fade */
-        for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
-            ;
+        for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++);
         if (i == t->xp_n && t->xp_n < 4u)
             t->xp_n++;
         i = i < t->xp_n ? i : t->xp_n - 1u;             /* (full: the last one is replaced) */
@@ -565,22 +566,27 @@ static int32_t env_tick(track_t *t, voice_t *v)
 /* SPREAD (#148, fx.c mix_spread): while spread_on (mix_part sets it for the part it renders), track_render renders the
  * voices of side 0 into spread_buf and the others into out, then adds spread_buf to out: out is every voice, as always
  * (the engines add into either the same way), spread_buf the left ones. A cost per block, none per voice */
-static uint8_t spread_on;
-static int32_t spread_buf[CTL];
+
+static uint8_t spread_on_core[2];
+static int32_t spread_buf_core[2][CTL];
+#define spread_on  (spread_on_core[fm1_cpu_id()])
+#define spread_buf (spread_buf_core[fm1_cpu_id()])
 static __attribute__((noinline)) void spread_clear(void)
 {
     uint32_t i;
+    int32_t *sb = spread_buf;
     for (i = 0; i < CTL; i++)
-        spread_buf[i] = 0;
+        sb[i] = 0;
 }
 static __attribute__((noinline)) void spread_sum(int32_t *out)
 {
     uint32_t i;
+    int32_t *sb = spread_buf;
     for (i = 0; i < CTL; i++)
-        out[i] += spread_buf[i];
+        out[i] += sb[i];
 }
 
-/* render one block of a part into out (cleared here); returns the voices rendered */
+/*render one block of a part into out (cleared here); returns the voices rendered */
 /* Channel bend is live performance state, outside projects/presets. Q8 semitones. */
 static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)

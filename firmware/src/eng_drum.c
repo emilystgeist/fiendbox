@@ -172,7 +172,7 @@ static void drum_note_on(track_t *t, voice_t *v)
     if (L->owner == i + 1u)
         L->owner = 0;
     L = &K[lane];
-    L->st = DRUM_GM[n - 35u][1];
+    L->st = (int8_t)clamp(DRUM_GM[n - 35u][1] + t->pfx_rpit / 16, -60, 60);
     L->owner = (uint8_t)(i + 1u);
     v->s[0] = (int32_t)lane;
     v->env_out = v->vel * 258;
@@ -219,7 +219,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (n > CTL)
         n = CTL;
-    dx_run(&dx_kit[lane], &L->x, p[P_E0], L->st * 16 + (p[P_E1] - 64) * 3,
+    dx_run(&dx_kit[lane], &L->x, p[P_E0], L->st * 16 + (p[P_E1] - 64) * 3 + t->pfx_pit,
            p[P_E3] - 64, p[P_E2] - 64, p[P_E4] - 64, p[P_E6], p[P_E5], y, n);
     if ((drum_mute[(uint32_t)(t - trk) % NPART] >> lane) & 1u)
         return;

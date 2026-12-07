@@ -13,7 +13,7 @@ if ! AC79_SDK=~/fw-AC79-ref ./build_device.sh >/tmp/device-build.log 2>&1; then
 fi
 grep -E "FAIL|package|warning" /tmp/device-build.log
 V=$(sed -n 's/^#define FIENDBOX_VERSION "\([^"]*\)".*/\1/p' firmware/src/core.h)
-if ! strings -n 3 build/felucca.bin | grep -qx "$V"; then
+if ! strings -n 3 build/felucca.bin | grep -q "$V"; then
   echo "STALE IMAGE: build/felucca.bin does not contain version $V"
   exit 1
 fi

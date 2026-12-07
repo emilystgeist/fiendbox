@@ -68,6 +68,22 @@ static void rescue_main(void)
     draw_text_line(0, 128, 240, &AF_S, "CONNECT USB", UI_CRASH_INK, 0, 1);
     draw_text_line(0, 148, 240, &AF_S, flash_ok ? "OPEN THE INSTALLER" : "UNKNOWN FLASH", UI_CRASH_INK, 0, 1);
     draw_text_line(0, 188, 240, &AF_S, "AUDIO OFF", UI_CRASH_INK, 0, 1);
+    if (fm1_crash.magic == FM1_CRASH_MAGIC) {
+        static const char hx[] = "0123456789ABCDEF";
+        char l1[24] = "V00 P00000000", l2[24] = "E00000000 D00000000";
+        uint32_t i, v = fm1_crash.vec, p = fm1_crash.pc, e = fm1_crash.emu, d = fm1_crash.dbg;
+        l1[1] = hx[(v >> 4) & 15u]; l1[2] = hx[v & 15u];
+        for (i = 0; i < 8u; i++) {
+            l1[5 + i] = hx[(p >> (28u - 4u * i)) & 15u];
+            l2[1 + i] = hx[(e >> (28u - 4u * i)) & 15u];
+            l2[11 + i] = hx[(d >> (28u - 4u * i)) & 15u];
+        }
+        draw_text_line(0, 206, 240, &AF_S, l1, UI_CRASH_INK, 0, 1);
+        draw_text_line(0, 222, 240, &AF_S, l2, UI_CRASH_INK, 0, 1);
+    } else {
+        draw_text_line(0, 206, 240, &AF_S, "NO CRASH (WDT/KEY)", UI_CRASH_INK, 0, 1);
+    }
+
     lcd_sync();
 #if FELUCCA_CDC
     usb_cdc_switch(0);                                  /* plain USB-MIDI and audio (no console) */

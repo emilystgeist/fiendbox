@@ -408,7 +408,8 @@ static void rev_run(uint32_t model, const int32_t *rev_in, int32_t *out, uint32_
         rev_room(rev_in, out, n);
 }
 
-static int32_t part_buf[CTL];                            /* a part's block (mix_part); the fade of a model change */
+static int32_t part_buf_core[2][CTL];                    /* a part's block per core (mix_part) */
+#define part_buf (part_buf_core[fm1_cpu_id()])
 
 /* process the three buses for one block; sends in, wet stereo-equal out */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
@@ -461,7 +462,9 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
 /* one block of the whole mix (shared with hostsim.c): events -> each part (with its modulation matrix)
  * -> dist -> SLICER -> level / pan / sends -> buses -> master; out: stereo Q15 */
 static void events_block(uint32_t n);                    /* seq.c */
+#include "pfx.c"
 static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_r[CTL];
+static int32_t c1_send_c[CTL], c1_send_d[CTL], c1_send_r[CTL], c1_mix_l[CTL], c1_mix_r[CTL];
 
 /* SPREAD (#148): a POLY or UNISON part whose SPRD is above 0. Its voices start left and right of PAN in turn (voice.c
  * voice_start; UNISON's detuned voices alternate), at PAN -/+ SPRD / 2 (SPRD 127: hard left and right), with the pan
@@ -472,8 +475,12 @@ static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_
  * perf_mute_sd) and passes DIST by (the spread of a distorted chord is its voices' clean difference). The sends
  * take b, mono, as before. SPRD 0, MONO or LEGATO: mix_part's own loop, bit for bit as before. The cost: a block's
  * clear and sum of spread_buf, the side and a wider mix loop, per part; per voice none (it picks its buffer) */
+
 static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n)
 {
+    uint32_t core = fm1_cpu_id();
+    int32_t *ml = core ? c1_mix_l : mix_l, *mr = core ? c1_mix_r : mix_r;
+    int32_t *sc = core ? c1_send_c : send_c, *sd = core ? c1_send_d : send_d, *sr = core ? c1_send_r : send_r;
     int32_t *d = spread_buf;
     uint32_t i;
     int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], s = (t->p[P_SPRD] + 1) >> 1;
@@ -496,13 +503,13 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
         if (a > pk)
             pk = a;
         if (c)
-            send_c[i] += mulq15(xs, c);
+            sc[i] += mulq15(xs, c);
         if (dl)
-            send_d[i] += mulq15(xs, dl);
+            sd[i] += mulq15(xs, dl);
         if (r)
-            send_r[i] += mulq15(xs, r);
-        mix_l[i] += ((x * glm) >> 12) + ((y * gld) >> 12);
-        mix_r[i] += ((x * grm) >> 12) + ((y * grd) >> 12);
+            sr[i] += mulq15(xs, r);
+        ml[i] += ((x * glm) >> 12) + ((y * gld) >> 12);
+        mr[i] += ((x * grm) >> 12) + ((y * grd) >> 12);
     }
     t->peak = pk;
 }
@@ -526,6 +533,9 @@ static void mix_part(track_t *t, uint32_t n)
     if (spread_on)
         mix_spread(t, b, n);
     else {
+        uint32_t core = fm1_cpu_id();
+        int32_t *ml = core ? c1_mix_l : mix_l, *mr = core ? c1_mix_r : mix_r;
+        int32_t *sc = core ? c1_send_c : send_c, *sd = core ? c1_send_d : send_d, *sr = core ? c1_send_r : send_r;
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
@@ -541,13 +551,13 @@ static void mix_part(track_t *t, uint32_t n)
             if (a > pk)
                 pk = a;
             if (c)
-                send_c[i] += mulq15(xs, c);
+                sc[i] += mulq15(xs, c);
             if (d)
-                send_d[i] += mulq15(xs, d);
+                sd[i] += mulq15(xs, d);
             if (r)
-                send_r[i] += mulq15(xs, r);
-            mix_l[i] += (x * gl) >> 12;
-            mix_r[i] += (x * gr) >> 12;
+                sr[i] += mulq15(xs, r);
+            ml[i] += (x * gl) >> 12;
+            mr[i] += (x * gr) >> 12;
         }
         t->peak = pk;
     }
@@ -592,19 +602,39 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
         out[2u * i + 1u] = r;
     }
 }
-
+static void fm1_smp_cpu1_work(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        c1_send_c[i] = c1_send_d[i] = c1_send_r[i] = c1_mix_l[i] = c1_mix_r[i] = 0;
+    for (i = 2u; i < NPART; i++)
+        mix_part(&trk[i], n);
+}
 static void mix_block(int32_t *out, uint32_t n)
 {
     uint32_t i;
     int perf;
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++)
-        send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
-    events_block(n);
-    perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
-    for (i = 0; i < NPART; i++)
-        mix_part(&trk[i], n);
-    amb_block(mix_l, mix_r, send_r, n);                 /* GHOULBOX: the ambience, with the tracks (no track's) */
+      send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
+  pfx_block(n, perf_kill ? 0u : (perf_held | perf_latched) & PF_MIDI);
+  events_block(n);
+  perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
+  fm1_smp_kick(n);                                    /* CPU1: Tracks 2 & 3 in parallel */
+  for (i = 0; i < 2u; i++)                            /* CPU0: Tracks 0 & 1 */
+      mix_part(&trk[i], n);
+  fm1_smp_wait();
+  for (i = 0; i < n; i++) {
+      mix_l[i] += c1_mix_l[i];
+      mix_r[i] += c1_mix_r[i];
+      send_c[i] += c1_send_c[i];
+      send_d[i] += c1_send_d[i];
+      send_r[i] += c1_send_r[i];
+  }
+  if (pfx_any)
+      pfx_end();
+      amb_block(mix_l, mix_r, send_r, n);                 /* GHOULBOX: the ambience, with the tracks (no track's) */
+
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);

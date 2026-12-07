@@ -157,6 +157,7 @@ static void fm1_main(void)
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
     audio_init();
+    fm1_smp_start();
     usb_start();
 #if FELUCCA_UART
     uart_midi_init();
