@@ -1772,6 +1772,10 @@ static void setup_show(const char *what, const char *name)     /* "PRESS" / "TUR
 }
 static void panel_setup(void)
 {
+  #ifdef __EMSCRIPTEN__
+      ui_message("HARDWARE ONLY");
+      return;
+  #endif
     uint32_t i, used = 0, t0 = fm1_ms;
     const panel_t old = panel;
     setup_title();
