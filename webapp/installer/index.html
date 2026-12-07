@@ -882,7 +882,7 @@ const TEXT = {
 let lang = (navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const t = (k) => TEXT[lang][k];
 let lastKey = null, lastArg = "";
-const meta = {"version": "0.6", "product": "FM-1_66605", "pkg": "../../firmware/felucca-0.6.fwsc"};
+const meta = {"version": "gb0.7", "product": "FM-1_66605", "pkg": "../../firmware/felucca-gb0.7.fwsc"};
 const VER = String(meta.version).replace(/^gb/, "");   // GHOULBOX: the release's number (make_site.py's "gbX.Y")
 function applyLang() {
   document.documentElement.lang = lang;
