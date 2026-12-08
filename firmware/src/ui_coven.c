@@ -179,3 +179,86 @@ static void graph_coven(void)
         cv_text(px - text_w(&AF_S, num) / 2, ny, &AF_S, num, c == song.sel ? T_THEME : cov_off(c) ? T_DIM : T_MID);
     }
 }
+/* FIENDBOX: SCRYING — a dark crystal orb with a stereo/delayed Lissajous audio web, rotating arcane ring,
+ * and 4 orbiting track nodes driven by live track peaks. */
+static void graph_scrying(void)
+{
+    int32_t cx = 120, cy = (int32_t)graph_h() / 2;
+    int32_t max_r = cy - 8;
+    uint32_t i, c, w = scope_w, still = (ui_prefs & PREF_ANIM_OFF) != 0u;
+    uint32_t rot = still ? 0u : (ui.frame * 320u);
+    int32_t total_en = 0;
+    uint16_t ring_dim = ux_mix(T_SURF, T_DIM, 160);
+    uint16_t ring_glow = ux_mix(T_SURF, T_ACCENT, 140);
+
+    /* Update track energy envelopes */
+    for (c = 0; c < COV_N; c++) {
+        int32_t v = trk[c].peak * 256 / 7000;
+        if (v > 256) v = 256;
+        if (!still) trk[c].peak = 0;
+        cov.en[c] = v > cov.en[c] ? v : cov.en[c] + (v - cov.en[c]) / 4;
+        total_en += cov.en[c];
+    }
+    if (total_en > 512) total_en = 512;
+
+    /* Outer crystal orb & rotating inner hexagram / octagram ticks */
+    {
+        int32_t orb_r = max_r - 2 + (total_en * 3) / 512;
+        int32_t px = cx + ((orb_r * cr_sin(16384u)) >> 15);
+        int32_t py = cy;
+        for (i = 1; i <= 48u; i++) {
+            uint32_t a = (i * 65536u) / 48u;
+            int32_t nx = cx + ((orb_r * cr_sin(a + 16384u)) >> 15);
+            int32_t ny = cy + ((orb_r * cr_sin(a)) >> 15);
+            cv_line(px, py, nx, ny, ring_dim);
+            px = nx;
+            py = ny;
+        }
+        /* 8 rotating arcane ticks around the rim */
+        for (i = 0; i < 8u; i++) {
+            uint32_t a = rot + i * 8192u;
+            int32_t r0 = orb_r - 5 - (total_en * 3) / 512;
+            int32_t r1 = orb_r + 1;
+            cv_line(cx + ((r0 * cr_sin(a + 16384u)) >> 15), cy + ((r0 * cr_sin(a)) >> 15),
+                    cx + ((r1 * cr_sin(a + 16384u)) >> 15), cy + ((r1 * cr_sin(a)) >> 15), ring_glow);
+        }
+    }
+
+    /* Lissajous phase web from scope_buf (x[n] vs x[n - delay]) */
+    {
+        int32_t web_r = max_r - 6;
+        uint32_t delay = 14u + ((rot >> 12) & 7u);
+        int32_t lx = 0, ly = 0;
+        for (i = 0; i < 72u; i++) {
+            uint32_t idx0 = (w - 1u - i * 2u) & (SCOPE_N - 1u);
+            uint32_t idx1 = (idx0 - delay) & (SCOPE_N - 1u);
+            int32_t s0 = scope_buf[idx0];
+            int32_t s1 = scope_buf[idx1];
+            int32_t x = cx + ((s0 * web_r) >> 14);
+            int32_t y = cy + ((s1 * web_r) >> 14);
+            if (x < cx - web_r) x = cx - web_r;
+            if (x > cx + web_r) x = cx + web_r;
+            if (y < cy - web_r) y = cy - web_r;
+            if (y > cy + web_r) y = cy + web_r;
+            if (i > 0) {
+                uint16_t col = i < 24u ? T_TEXT : (i < 48u ? T_THEME : T_ACCENT);
+                cv_line(lx, ly, x, y, col);
+            }
+            lx = x;
+            ly = y;
+        }
+    }
+
+    /* 4 orbiting track nodes (Tracks 1..4) */
+    for (c = 0; c < COV_N; c++) {
+        uint32_t a = (still ? 0u : ui.frame * (180u + c * 45u)) + c * 16384u;
+        int32_t en = cov.en[c];
+        int32_t orbit = max_r - 12 + (en * 10) / 256;
+        int32_t nx = cx + ((orbit * cr_sin(a + 16384u)) >> 15);
+        int32_t ny = cy + ((orbit * cr_sin(a)) >> 15);
+        int32_t nr = (c == song.sel ? 3 : 2) + (en >> 7);
+        uint16_t ncol = trk[c].p[P_MUTE] ? T_DIM : (c == song.sel ? T_THEME : T_ACCENT);
+        cv_rect(nx - nr, ny - nr, nr * 2 + 1, nr * 2 + 1, ncol);
+    }
+}
+

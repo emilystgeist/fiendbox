@@ -9065,9 +9065,9 @@ static int test_home_tracks(void)
     int16_t v0;
     ui_power_on();
     memcpy(before, favorites.factory[15], 32);
-    ok = ui_home_view == 0u && !home_tracks() && menu_get(MI_HOME) == 0u && menu_n(MI_HOME) == 3u &&
+    ok = ui_home_view == 0u && !home_tracks() && menu_get(MI_HOME) == 0u && menu_n(MI_HOME) == 4u &&
          str_eq(MI_NAME[MI_HOME], "HOME") && str_eq(menu_vname(MI_HOME, 0), "SCOPE") &&
-         str_eq(menu_vname(MI_HOME, 1), "TRACKS") && str_eq(menu_vname(MI_HOME, 2), "COVEN") && MI_TAB[MI_HOME] == MTAB_DISPLAY && MI_HOME < MI_VALUES;
+         str_eq(menu_vname(MI_HOME, 1), "TRACKS") && str_eq(menu_vname(MI_HOME, 2), "COVEN") && str_eq(menu_vname(MI_HOME, 3), "SCRYING") && str_eq(menu_vname(MI_HOME, 3), "SCRYING") && MI_TAB[MI_HOME] == MTAB_DISPLAY && MI_HOME < MI_VALUES;
     menu_put(MI_HOME, 1);
     ok &= ui_home_view == 1u && home_tracks() && menu_get(MI_HOME) == 1u;
     for (i = 0; i < 32u; i++)                           /* (byte 26 only: SCREEN OFF, the 1.2 flags, the FX keys kept) */
@@ -9089,7 +9089,9 @@ static int test_home_tracks(void)
     ok = ui.menu == 1 && ui.menu_sel == MI_HOME;
     turn(EN_K1, 1); ok &= home_tracks();
     turn(EN_K3, 1); ok &= home_coven();                /* FIENDBOX: on to the third view */
-    turn(EN_K3, 1); ok &= home_coven();                /* (stops at COVEN) */
+    turn(EN_K3, 1); ok &= home_scrying();
+    turn(EN_K3, 1); ok &= home_scrying();
+    press(B_OCTDN); ok &= home_coven();
     press(B_OCTDN); ok &= home_tracks();
     press(B_OCTDN); ok &= !home_tracks() && !home_coven();
     press(B_OCTUP); ok &= home_tracks();

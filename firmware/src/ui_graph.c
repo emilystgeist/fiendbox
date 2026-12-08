@@ -2232,7 +2232,9 @@ static void draw_graph(void)
     } else if (ui.home) {
         cv_oy = 0;
         if (home_coven())
-            graph_coven();                           /* FIENDBOX: the coven (MENU > DISPLAY > HOME) */
+            graph_coven();
+        else if (home_scrying())
+            graph_scrying();                           /* FIENDBOX: the coven (MENU > DISPLAY > HOME) */
         else
             graph_scope(c);
     } else {
