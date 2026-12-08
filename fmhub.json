@@ -3,7 +3,7 @@
   "author": "bemily",
   "kinds": ["groove", "synth"],
   "play": "https://emilystgeist.github.io/fiendbox/webapp/emu/",
-  "editor": "https://github.io",
+  "editor": "https://emilystgeist.github.io/fiendbox/webapp/editor/",
   "image": "docs/card.png",
   "color": "#DC143C",
   "sounds": "CC0: Versilian Studios, VSCO-2 Community Edition and VCSL",
