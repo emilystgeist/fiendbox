@@ -2743,7 +2743,7 @@ static int test_page_cycles(void)
         ok &= f != FAM_SEQ || PAGES[i].graph == GR_ROLL || PAGES[i].graph == GR_EVENTS;
         ok &= f != FAM_GLO || PAGES[i].graph == GR_SONG;   /* (1.2: GLO's only page) */
         ok &= f != FAM_TRK || PAGES[i].graph == GR_TRK || str_eq(PAGES[i].title, "CLOCK") ||
-              str_eq(PAGES[i].title, "KEYS") || str_eq(PAGES[i].title, "DREAM");   /* HOME's: MIXER CLOCK KEYS (2.1)
+              str_eq(PAGES[i].title, "KEYS") || str_eq(PAGES[i].title, "DREAM") || str_eq(PAGES[i].title, "SCRYING");   /* HOME's: MIXER CLOCK KEYS (2.1)
                                                                                      * DREAM (2.3) */
         ok &= PAGES[i].graph != GR_TRK || f == FAM_TRK;
         ui_power_on(); ui.home = 0; ui.page = (uint8_t)i; page_entered();
@@ -2926,6 +2926,8 @@ static int test_product_ux(void)
     press(B_HOME);
     ok &= !ui.home && str_eq(cur_page()->title, "DREAM");
     press(B_HOME);
+    ok &= !ui.home && str_eq(cur_page()->title, "SCRYING");
+    press(B_HOME);
     ok &= ui.home && !ui.menu;
     press(B_HOME);
     ok &= cur_page()->graph == GR_TRK;
@@ -2952,8 +2954,10 @@ static int test_product_ux(void)
         memcpy(song.g, g0, sizeof g0);
     }
     press(B_HOME);
+    ok &= !ui.home && str_eq(cur_page()->title, "SCRYING");
+    press(B_HOME);
     ok &= ui.home;
-    bad += check("HOME cycles HOME > MIXER > CLOCK > KEYS > DREAM > HOME (CLOCK: BPM SWG CLK; KEYS: MODE TRK SPLT OCT; "
+    bad += check("HOME cycles HOME > MIXER > CLOCK > KEYS > DREAM > SCRYING > HOME (CLOCK: BPM SWG CLK; KEYS: MODE TRK SPLT OCT; "
                  "DREAM: EVOL DENS DRFT MOOD); elsewhere HOME", ok);
     hold(B_HOME);
     bad += check("1.2: HOME held still opens the menu", ui.menu == 1);
@@ -9065,9 +9069,9 @@ static int test_home_tracks(void)
     int16_t v0;
     ui_power_on();
     memcpy(before, favorites.factory[15], 32);
-    ok = ui_home_view == 0u && !home_tracks() && menu_get(MI_HOME) == 0u && menu_n(MI_HOME) == 4u &&
+    ok = ui_home_view == 0u && !home_tracks() && menu_get(MI_HOME) == 0u && menu_n(MI_HOME) == 3u &&
          str_eq(MI_NAME[MI_HOME], "HOME") && str_eq(menu_vname(MI_HOME, 0), "SCOPE") &&
-         str_eq(menu_vname(MI_HOME, 1), "TRACKS") && str_eq(menu_vname(MI_HOME, 2), "COVEN") && str_eq(menu_vname(MI_HOME, 3), "SCRYING") && str_eq(menu_vname(MI_HOME, 3), "SCRYING") && MI_TAB[MI_HOME] == MTAB_DISPLAY && MI_HOME < MI_VALUES;
+         str_eq(menu_vname(MI_HOME, 1), "TRACKS") && str_eq(menu_vname(MI_HOME, 2), "COVEN") && MI_TAB[MI_HOME] == MTAB_DISPLAY && MI_HOME < MI_VALUES;
     menu_put(MI_HOME, 1);
     ok &= ui_home_view == 1u && home_tracks() && menu_get(MI_HOME) == 1u;
     for (i = 0; i < 32u; i++)                           /* (byte 26 only: SCREEN OFF, the 1.2 flags, the FX keys kept) */
@@ -9089,9 +9093,7 @@ static int test_home_tracks(void)
     ok = ui.menu == 1 && ui.menu_sel == MI_HOME;
     turn(EN_K1, 1); ok &= home_tracks();
     turn(EN_K3, 1); ok &= home_coven();                /* FIENDBOX: on to the third view */
-    turn(EN_K3, 1); ok &= home_scrying();
-    turn(EN_K3, 1); ok &= home_scrying();
-    press(B_OCTDN); ok &= home_coven();
+    turn(EN_K3, 1); ok &= home_coven();                /* (stops at COVEN) */
     press(B_OCTDN); ok &= home_tracks();
     press(B_OCTDN); ok &= !home_tracks() && !home_coven();
     press(B_OCTUP); ok &= home_tracks();
@@ -9237,6 +9239,7 @@ static int test_home_tracks(void)
     press(B_HOME); ok &= !ui.home && str_eq(cur_page()->title, "CLOCK");
     press(B_HOME); ok &= !ui.home && str_eq(cur_page()->title, "KEYS");
     press(B_HOME); ok &= !ui.home && str_eq(cur_page()->title, "DREAM");
+    press(B_HOME); ok &= !ui.home && str_eq(cur_page()->title, "SCRYING");
     press(B_HOME); ok &= ui.home;
     frame();
     ok &= tr_px(3 + 22, tr_y(3) + 1) == T_THEME;

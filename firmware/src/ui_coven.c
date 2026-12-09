@@ -183,13 +183,16 @@ static void graph_coven(void)
  * and 4 orbiting track nodes driven by live track peaks. */
 static void graph_scrying(void)
 {
-    int32_t cx = 120, cy = (int32_t)graph_h() / 2;
-    int32_t max_r = cy - 8;
+    int32_t gh = (int32_t)graph_h();
+    int32_t cx = 120, cy = gh / 2;
+    int32_t max_r = cy - 2;
     uint32_t i, c, w = scope_w, still = (ui_prefs & PREF_ANIM_OFF) != 0u;
     uint32_t rot = still ? 0u : (ui.frame * 320u);
     int32_t total_en = 0;
-    uint16_t ring_dim = ux_mix(T_SURF, T_DIM, 160);
-    uint16_t ring_glow = ux_mix(T_SURF, T_ACCENT, 140);
+    uint16_t ring_dim = ux_mix(T_SURF, T_DIM, 65);
+    uint16_t ring_inner = ux_mix(T_SURF, T_DIM, 35);
+    uint16_t ring_glow = ux_mix(T_SURF, T_ACCENT, 65);
+    int32_t orb_r, orb_guard_sq;
 
     /* Update track energy envelopes */
     for (c = 0; c < COV_N; c++) {
@@ -201,47 +204,78 @@ static void graph_scrying(void)
     }
     if (total_en > 512) total_en = 512;
 
-    /* Outer crystal orb & rotating inner hexagram / octagram ticks */
+    orb_r = max_r - 3 + (total_en * 5) / 512;
+    orb_guard_sq = (orb_r + 3) * (orb_r + 3);
+
+    /* Slowly drifting stars / dust specks in the negative space outside the orb */
+    for (i = 0; i < 28u; i++) {
+        uint32_t h = (i + 1u) * 2654435761u;
+        int32_t spd = 1 + (int32_t)((h >> 28) & 1u);
+        int32_t drift_x = still ? 0 : (int32_t)((ui.frame * (uint32_t)spd) / 5u);
+        int32_t drift_y = still ? 0 : (int32_t)((ui.frame * (uint32_t)(1u + ((h >> 29) & 1u))) / 9u);
+        int32_t sx = (int32_t)(((h >> 8) + (uint32_t)drift_x) % 236u) + 2;
+        int32_t sy = (int32_t)(((h >> 16) + (uint32_t)drift_y) % (uint32_t)(gh - 4)) + 2;
+        int32_t dx = sx - cx, dy = sy - cy;
+        if (dx * dx + dy * dy > orb_guard_sq) {
+            uint32_t tw = ((still ? 0u : ui.frame / 8u) + (h >> 24)) & 3u;
+            uint16_t scol = tw == 0u ? T_MID : (tw == 1u ? T_DIM : ux_mix(T_SURF, T_THEME, 45));
+            int32_t sz = ((h >> 31) != 0u && tw == 0u) ? 2 : 1;
+            cv_rect(sx, sy, sz, sz, scol);
+        }
+    }
+
+    /* Outer crystal orb, subtle inner ring & rotating arcane ticks */
     {
-        int32_t orb_r = max_r - 2 + (total_en * 3) / 512;
-        int32_t px = cx + ((orb_r * cr_sin(16384u)) >> 15);
-        int32_t py = cy;
-        for (i = 1; i <= 48u; i++) {
-            uint32_t a = (i * 65536u) / 48u;
-            int32_t nx = cx + ((orb_r * cr_sin(a + 16384u)) >> 15);
-            int32_t ny = cy + ((orb_r * cr_sin(a)) >> 15);
+        int32_t in_r = orb_r - 7;
+        int32_t px = cx + orb_r, py = cy;
+        int32_t ipx = cx + in_r, ipy = cy;
+        for (i = 1; i <= 56u; i++) {
+            uint32_t a = (i * 65536u) / 56u;
+            int32_t cs = cr_sin(a + 16384u), sn = cr_sin(a);
+            int32_t nx = cx + ((orb_r * cs) >> 15);
+            int32_t ny = cy + ((orb_r * sn) >> 15);
+            int32_t inx = cx + ((in_r * cs) >> 15);
+            int32_t iny = cy + ((in_r * sn) >> 15);
             cv_line(px, py, nx, ny, ring_dim);
+            if ((i & 1u) == 0u)
+                cv_line(ipx, ipy, inx, iny, ring_inner);
             px = nx;
             py = ny;
+            ipx = inx;
+            ipy = iny;
         }
         /* 8 rotating arcane ticks around the rim */
         for (i = 0; i < 8u; i++) {
             uint32_t a = rot + i * 8192u;
-            int32_t r0 = orb_r - 5 - (total_en * 3) / 512;
-            int32_t r1 = orb_r + 1;
+            int32_t r0 = orb_r - 6 - (total_en * 3) / 512;
+            int32_t r1 = orb_r + 2;
             cv_line(cx + ((r0 * cr_sin(a + 16384u)) >> 15), cy + ((r0 * cr_sin(a)) >> 15),
                     cx + ((r1 * cr_sin(a + 16384u)) >> 15), cy + ((r1 * cr_sin(a)) >> 15), ring_glow);
         }
     }
 
-    /* Lissajous phase web from scope_buf (x[n] vs x[n - delay]) */
+    /* Larger, higher-gain Lissajous phase web from scope_buf (x[n] vs x[n - delay]) */
     {
-        int32_t web_r = max_r - 6;
+        int32_t web_r = orb_r - 2;
         uint32_t delay = 14u + ((rot >> 12) & 7u);
         int32_t lx = 0, ly = 0;
-        for (i = 0; i < 72u; i++) {
+        for (i = 0; i < 96u; i++) {
             uint32_t idx0 = (w - 1u - i * 2u) & (SCOPE_N - 1u);
             uint32_t idx1 = (idx0 - delay) & (SCOPE_N - 1u);
             int32_t s0 = scope_buf[idx0];
             int32_t s1 = scope_buf[idx1];
-            int32_t x = cx + ((s0 * web_r) >> 14);
-            int32_t y = cy + ((s1 * web_r) >> 14);
-            if (x < cx - web_r) x = cx - web_r;
-            if (x > cx + web_r) x = cx + web_r;
-            if (y < cy - web_r) y = cy - web_r;
-            if (y > cy + web_r) y = cy + web_r;
+            int32_t x = cx + ((s0 * web_r) >> 13);
+            int32_t y = cy + ((s1 * web_r) >> 13);
+            int32_t dx = x - cx, dy = y - cy;
+            /* Keep the web cleanly inside the crystal orb */
+            if (dx * dx + dy * dy > web_r * web_r) {
+                if (x < cx - web_r) x = cx - web_r;
+                if (x > cx + web_r) x = cx + web_r;
+                if (y < cy - web_r) y = cy - web_r;
+                if (y > cy + web_r) y = cy + web_r;
+            }
             if (i > 0) {
-                uint16_t col = i < 24u ? T_TEXT : (i < 48u ? T_THEME : T_ACCENT);
+                uint16_t col = i < 32u ? T_TEXT : (i < 64u ? T_THEME : T_ACCENT);
                 cv_line(lx, ly, x, y, col);
             }
             lx = x;
@@ -253,7 +287,7 @@ static void graph_scrying(void)
     for (c = 0; c < COV_N; c++) {
         uint32_t a = (still ? 0u : ui.frame * (180u + c * 45u)) + c * 16384u;
         int32_t en = cov.en[c];
-        int32_t orbit = max_r - 12 + (en * 10) / 256;
+        int32_t orbit = orb_r - 10 + (en * 11) / 256;
         int32_t nx = cx + ((orbit * cr_sin(a + 16384u)) >> 15);
         int32_t ny = cy + ((orbit * cr_sin(a)) >> 15);
         int32_t nr = (c == song.sel ? 3 : 2) + (en >> 7);
