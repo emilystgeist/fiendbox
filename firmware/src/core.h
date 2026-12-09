@@ -22,7 +22,7 @@
 #endif
 #include "fl_jedec.h"                  /* FIENDBOX: the flash chips the app accepts */
 #ifndef FIENDBOX_VERSION
-#define FIENDBOX_VERSION "0.7"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
+#define FIENDBOX_VERSION "0.8"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
 #endif
 #define NENGINES 15u             /* SLICE 13 (reserved without FELUCCA_SLICE: never offered), GURDY 14 (GHOULBOX):
                                   * every engine keeps its number in every build */
