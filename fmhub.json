@@ -1,7 +1,10 @@
 {
-  "what": "Demon synth firmware for the M-VAVE FM-1: JRPG dungeon scenes, animated familiars and coven stage, bytebeat/floatbeat synthesis, DRUM-X 8-voice synthesized drums, hall reverb, tape/crush, and hurdy-gurdy.",
+  "what": "Demon synth firmware for the M-VAVE FM-1: JRPG dungeon scenes, animated familiars, coven & SCRYING crystal orb visualizers, bytebeat/floatbeat synthesis, DRUM-X 8-voice synthesized drums, hall reverb, tape/crush, and hurdy-gurdy.",
   "author": "bemily",
-  "kinds": ["groove", "synth"],
+  "kinds": [
+    "groove",
+    "synth"
+  ],
   "play": "https://emilystgeist.github.io/fiendbox/webapp/emu/",
   "editor": "https://emilystgeist.github.io/fiendbox/webapp/editor/",
   "image": "docs/card.png",
@@ -9,4 +12,3 @@
   "sounds": "CC0: Versilian Studios, VSCO-2 Community Edition and VCSL",
   "verify": "hub-dd11fc7a"
 }
-
