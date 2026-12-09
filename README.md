@@ -7,7 +7,7 @@ music of old JRPG dungeons (Shin Megami Tensei, King's Field, Shadow Hearts) as 
 of **GHOULBOX** (Jason Persinger's dungeon-synth firmware), which is itself a fork of **Felucca** by Hügelton
 Instruments (1.4.1), with ideas and code adapted from **JIANT FM** by Juan Ignacio Antonucci.
 
-Version 0.7 (HOME held > ABOUT). A hobby project, tested on one FM-1: **install at your own risk.**
+Version 0.8 (HOME held > ABOUT). A hobby project, tested on one FM-1: **install at your own risk.**
 
 **Guide:** [docs/GUIDE.md](docs/GUIDE.md): the scenes, the familiars, the coven and the formulas.
 
@@ -32,6 +32,9 @@ split, DREAM (a page that composes and evolves patterns in key). On top of them:
 - **Familiars.** The EDIT pages of most engines draw a creature instead of a plain waveform: one species per
   engine, its horns opening with the filter, its outline rippling with resonance, its eyes multiplying with detune,
   and the whole body warming from cyan through crimson to bone as the sound gets louder.
+- **SCRYING.** Tap HOME on HOME until SCRYING (after MIXER, CLOCK, KEYS and DREAM) for a live audio-reactive
+  crystal orb: a Lissajous stereo/delayed phase web, rotating arcane rim ticks, four orbiting track energy nodes,
+  and slowly drifting stars in the outer void, with **TAPE**, **CRSH**, **AMB** and **CRKL** right beneath on Knobs 1–4.
 - **The coven.** MENU > DISPLAY > HOME > **COVEN** (the default on a new device) turns HOME's stage into four
   familiars, one per track, swimming about: each swells and glows with its own track's level, its eyes shut on a hit, a
   muted track sleeps.
