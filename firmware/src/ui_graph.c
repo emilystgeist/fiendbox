@@ -197,7 +197,7 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
 static void graph_roll(const track_t *t, uint16_t c)
 {
     uint32_t i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol, mask = scale_mask(t), held = pr_held();
-    uint64_t locks = motion_lock_steps(trk_index(t));
+    stepmask_t locks = motion_lock_steps(trk_index(t));
     int32_t r, ybot = PR_Y0 + PR_ROWS * PR_RH, gw;
     char nb[8];
     ncol = base < len ? (len - base < 16u ? len - base : 16u) : 0u;
@@ -233,7 +233,7 @@ static void graph_roll(const track_t *t, uint16_t c)
             cv_frame(x, PR_Y0 - 2, PR_CW + 1, ybot - PR_Y0 + 4, T_TEXT);
         if (song.playing && si == t->seq_idx)
             cv_rect(x + 6, PR_Y0, 1, ybot - PR_Y0, T_ACCENT);
-        if ((locks >> si) & 1u)                       /* a parameter lock: a mark under the step */
+        if (sm_has(locks, si))                       /* a parameter lock: a mark under the step */
             cv_rect(x + 3, ybot + 3, 7, 2, T_ACCENT);
     }
     for (i = 0; i < ncol; i++) {                      /* the notes */
@@ -264,10 +264,10 @@ static void graph_roll(const track_t *t, uint16_t c)
 static void graph_grid(const track_t *t, uint16_t c)
 {
     uint32_t l, i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, mute = drum_mute[trk_index(t) % NPART];
-    uint64_t locks = motion_lock_steps(trk_index(t));
+    stepmask_t locks = motion_lock_steps(trk_index(t));
     int32_t y0 = 3;                                  /* (GHOULBOX: 8 lanes end on the window's inner edge, row 119) */
     for (i = 0; i < 16u && base + i < len; i++)     /* a parameter lock: a mark over the step (GHOULBOX: rows 5, 6, */
-        if ((locks >> (base + i)) & 1u)             /* between the playing bar and the first lane) */
+        if (sm_has(locks, base + i))             /* between the playing bar and the first lane) */
             cv_rect(41 + (int32_t)i * 12, y0 + 2, 8, 2, T_ACCENT);
     for (l = 0; l < NLANE; l++) {
         int32_t y = y0 + 4 + (int32_t)l * 14;
@@ -1147,8 +1147,8 @@ static uint32_t graph_signature(void)
         h ^= steps_hash(t) + ph * 31u + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u +
              drum_mute[trk_index(t) % NPART] * 2654435761u;
         {                                            /* the parameter locks' marks (the roll, the grid) */
-            uint64_t lk = motion_lock_steps(trk_index(t));
-            h = (h ^ (uint32_t)lk ^ (uint32_t)(lk >> 32) * 2654435761u) * 16777619u;
+            stepmask_t lk = motion_lock_steps(trk_index(t));
+            h = (h ^ (uint32_t)lk.lo ^ (uint32_t)(lk.lo >> 32) ^ (uint32_t)lk.hi ^ (uint32_t)(lk.hi >> 32) * 2654435761u) * 16777619u;
         }
         if (!drum_track(t)) {                        /* the roll: its view and the keys held */
             pr_follow(t);

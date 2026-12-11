@@ -135,7 +135,7 @@ typedef struct {
 } project_t;
 /* Historical FUN5/6 types are frozen, independent of today's P_COUNT/step_t. */
 typedef struct { uint8_t note[4], n, time, flags, vel, hit, acc; } step10_t;
-typedef struct { int16_t p[69]; uint8_t engine, preset; step10_t step[NSTEP]; uint8_t lane[NLANE][5]; } proj_trk_v5_t;
+typedef struct { int16_t p[69]; uint8_t engine, preset; step10_t step[PROJ_NSTEP_V1]; uint8_t lane[NLANE][5]; } proj_trk_v5_t;
 typedef struct {                               /* format 5, before the song chain */
     uint32_t magic, size;
     int16_t g[PROJ_NG];
@@ -176,7 +176,7 @@ _Static_assert(sizeof(project_store_t) == 3840u && PROJ_STORE_V7 == sizeof(proje
 typedef struct {                               /* a track of format 4, read only */
     int16_t p[PROJ_NP_V4];
     uint8_t engine, preset;
-    step8_t step[NSTEP];
+    step8_t step[PROJ_NSTEP_V1];
 } proj_trk_v4_t;
 typedef struct {                               /* format 4 (1.0 development builds), read only */
     uint32_t magic, size;
@@ -188,7 +188,7 @@ typedef struct {                               /* format 4 (1.0 development buil
 typedef struct {                               /* a track of format 3, read only */
     int16_t p[PROJ_NP_V3];
     uint8_t engine, preset;
-    step8_t step[NSTEP];
+    step8_t step[PROJ_NSTEP_V1];
 } proj_trk_v3_t;
 typedef struct {                               /* format 3 (0.9 .. 1.0), read only */
     uint32_t magic, size;
@@ -202,7 +202,7 @@ typedef struct {                               /* format 3 (0.9 .. 1.0), read on
 typedef struct {                               /* a track of formats 1 and 2, read only */
     int16_t p[PROJ_NP_V2];
     uint8_t engine, preset;
-    step8_t step[NSTEP];
+    step8_t step[PROJ_NSTEP_V1];
 } proj_trk_v2_t;
 typedef struct {                               /* format 2 (until 0.9), read only */
     uint32_t magic, size;
@@ -265,7 +265,7 @@ static void proj_trk_from(proj_trk_t *d, const int16_t *p, uint32_t np, uint8_t 
     params_by_count(d->p, p, np, def);
     d->engine = engine;                         /* (indices 0..7 of formats 1 and 2 as they were) */
     d->preset = preset;
-    for (k = 0; k < NSTEP; k++) {
+    for (k = 0; k < PROJ_NSTEP_V1; k++) {
         step_t *s = &d->step[k];
         memcpy(s->note, step[k].note, 4);
         s->n = step[k].n;
@@ -481,7 +481,7 @@ static int proj_from_v1(project_t *q, const project_v1_t *v1, int n)
             q->t[i].p[k] = param_desc_of(trk_def_engine(i), k)->def;
         q->t[i].engine = (uint8_t)trk_def_engine(i);
         q->t[i].preset = PROJ_DEF_SOUND;
-        for (k = 0; k < NSTEP; k++)
+        for (k = 0; k < PROJ_NSTEP_V1; k++)
             q->t[i].step[k].time = ST_REST;
     }
     q->sum = proj_sum(q);
@@ -573,7 +573,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
                 for (k = 0; k < P_COUNT; k++) def[k] = param_desc_of(v->t[i].engine, k)->def;
                 params_by_count(q->t[i].p, v->t[i].p, 69u, def);
                 q->t[i].engine = v->t[i].engine; q->t[i].preset = v->t[i].preset;
-                for (k = 0; k < NSTEP; k++) {
+                for (k = 0; k < PROJ_NSTEP_V1; k++) {
                     memcpy(&q->t[i].step[k], &v->t[i].step[k], sizeof(step10_t));
                     q->t[i].step[k].flags &= 3u;       /* (x1: no RATCH then) */
                 }
@@ -617,27 +617,26 @@ static int proj_pack(project_store_t *out, const project_t *q)
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     if (q->g[G_AMB] < 0 || q->g[G_AMB] > 127 || q->g[G_CRKL] < 0 || q->g[G_CRKL] > 127) return 0;
-    memcpy(b + 8, q->g, PROJ_NG * sizeof q->g[0]); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
+    memcpy(b + 8, q->g, PROJ_NG * sizeof q->g[0]); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[65] = 1u; b[66] = P_COUNT;
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < P_COUNT; i++) {
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
             b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
         }
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
+        uint32_t cnt_pos = pos++, cnt = 0;
         for (i = 0; i < NSTEP; i++) {
-            const step_t *s = &q->t[t].step[i];
-            uint32_t r = step_ratchet(s) - 1u;          /* RATCH: bit 7 of the velocity and chance bytes (see the top) */
-            uint32_t nd = (uint32_t)step_nudge(s) & 15u;   /* NUDGE (FUN10): bit j in bit 7 of note j */
-            if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) || s->probability > 101u)
-                return 0;
-            for (uint32_t j = 0; j < 4u; j++)           /* what proj_unpack checks, so a saved project always loads: */
-                b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | (nd >> j & 1u) << 7);   /* notes and
-                                                         * velocity 0..127, accents */
-            b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);   /* only on hits */
-            b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7); b[pos++] = s->hit;
-            b[pos++] = s->acc & s->hit;
-            b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7);
+            const step_t *s = &q->t[t].step[i]; uint32_t r = step_ratchet(s) - 1u, nd = (uint32_t)step_nudge(s) & 15u;
+            if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) || s->probability > 101u) return 0;
+            if (!s->n && s->time == ST_NOTE && !s->flags && !s->hit && !s->acc && s->probability == 100u && !s->note[0] && !s->note[1] && !s->note[2] && !s->note[3]) continue;
+            if (pos + 10u + sizeof q->chain + sizeof q->motion > PROJ_DREAM_OFF) return 0;
+            b[pos++] = (uint8_t)i;
+            for (uint32_t j = 0; j < 4u; j++) b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | (nd >> j & 1u) << 7);
+            b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
+            b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7); b[pos++] = s->hit; b[pos++] = s->acc & s->hit;
+            b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7); cnt++;
         }
+        b[cnt_pos] = (uint8_t)cnt;
     }
     if (pos + sizeof q->chain + sizeof q->motion > PROJ_DREAM_OFF) return 0;
     memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
@@ -710,7 +709,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if (magic != (v7 ? PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? PROJ_MAGIC_V8 : st == PROJ_STORE_V9 ? PROJ_MAGIC_V9 : PROJ_MAGIC) ||
         size != st || sum != proj_hash(b, st - 4u) ||
-        np < 8u || np > P_COUNT || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end - (v10 ? 6u : 0u))   /* (FUN10:
+        np < 8u || np > P_COUNT || (!(v10 && b[65] == 1u) && 68u + NTRK * (np + 2u + PROJ_NSTEP_V1 * 9u) + chn + mot > end - (v10 ? 6u : 0u)))   /* (FUN10:
                                                          * GHOULBOX's ambience, KEYS and DREAM: PROJ_AMB_OFF ..) */
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
@@ -747,22 +746,18 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         if (q->t[t].engine >= NENGINES) return 0;
         for (i = 0; i < P_COUNT; i++) def[i] = param_desc_of(q->t[t].engine, i)->def;
         params_by_count(q->t[t].p, values, np, def);
-        for (i = 0; i < NSTEP; i++) {
-            step_t *s = &q->t[t].step[i]; uint32_t meta, nd = 0;
-            for (uint32_t j = 0; j < 4u; j++) {         /* (FUN10: bit 7 of note j is bit j of the nudge) */
-                if (b[pos] > 127u && !v10) return 0;
-                nd |= (uint32_t)(b[pos] >> 7) << j;
-                s->note[j] = b[pos++] & 127u;
-            }
-            meta = b[pos++];
-            s->n = meta & 7u; s->time = (meta >> 3) & 3u; s->flags = (meta >> 5) & 3u;
-            s->vel = b[pos] & 127u; meta |= (b[pos++] & 128u) << 1;      /* (RATCH bit 0 at bit 8 of meta) */
-            s->hit = b[pos++]; s->acc = b[pos++];
-            s->probability = b[pos] & 127u; meta |= (b[pos++] & 128u) << 2;   /* (bit 1 at bit 9) */
-            if ((meta & 255u) > 127u || s->n > 4u || s->time > ST_REST || s->probability > 101u) return 0;
-            if (s->acc & ~s->hit) return 0;
-            step_set_ratchet(s, (meta >> 8) + 1u);
-            step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
+        int sparse = v10 && b[65] == 1u; uint32_t nsteps_in = sparse ? b[pos++] : PROJ_NSTEP_V1;
+        if (nsteps_in > NSTEP) return 0;
+        for (uint32_t k = 0; k < nsteps_in; k++) {
+            uint32_t idx = sparse ? b[pos++] : k;
+            if (idx >= NSTEP || (sparse && pos + 9u + chn + mot > end - 6u)) return 0;
+            step_t *s = &q->t[t].step[idx]; uint32_t meta, nd = 0;
+            for (uint32_t j = 0; j < 4u; j++) { if (b[pos] > 127u && !v10) return 0; nd |= (uint32_t)(b[pos] >> 7) << j; s->note[j] = b[pos++] & 127u; }
+            meta = b[pos++]; s->n = meta & 7u; s->time = (meta >> 3) & 3u; s->flags = (meta >> 5) & 3u;
+            s->vel = b[pos] & 127u; meta |= (b[pos++] & 128u) << 1; s->hit = b[pos++]; s->acc = b[pos++];
+            s->probability = b[pos] & 127u; meta |= (b[pos++] & 128u) << 2;
+            if ((meta & 255u) > 127u || s->n > 4u || s->time > ST_REST || s->probability > 101u || (s->acc & ~s->hit)) return 0;
+            step_set_ratchet(s, (meta >> 8) + 1u); step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
         }
     }
     if (v10)                                            /* (FUN10: sections, a slot per track; before: rows) */

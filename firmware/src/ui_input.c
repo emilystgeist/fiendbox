@@ -74,7 +74,7 @@ static int mom_turn(uint32_t k, int32_t s)
     if (ui.home) {
         d = home_param(k, &vp);
     } else {
-        if (act_cols() || lock_held() || !(pg->scope == SC_TRACK || pg->scope == SC_ENGINE || pg->scope == SC_GLOBAL) ||
+        if (act_cols() || sm_any(lock_held()) || !(pg->scope == SC_TRACK || pg->scope == SC_ENGINE || pg->scope == SC_GLOBAL) ||
             pg->graph == GR_EVENTS || pg->graph == GR_SONG || pg->graph == GR_BROWSE || pg->graph == GR_USER ||
             pg->graph == GR_PATS || (pg->graph == GR_SLICES && k < 2u) || (pg->graph == GR_MOD && k == 0u))
             return 0;
@@ -636,11 +636,11 @@ static void grid_keys(uint32_t pressed)
                 continue;                               /* past LEN: no step there */
             {   /* a hit (an accent) there goes when the key is let go, unless it was held for a lock (lock_keys) */
                 const step_t *st = &TSEL->step[i];
-                uint64_t b = (uint64_t)1 << i;
+                stepmask_t b = sm_bit(i);
                 uint32_t acc = (uint32_t)black_held(GK_ACC);
                 if (((acc ? step_accents(st) : step_lanes(st)) >> ui.lane) & 1u) {
-                    ui.plk_rm |= b;
-                    ui.plk_acc = acc ? ui.plk_acc | b : ui.plk_acc & ~b;
+                    ui.plk_rm = sm_or(ui.plk_rm, b);
+                    ui.plk_acc = acc ? sm_or(ui.plk_acc, b) : sm_andnot(ui.plk_acc, b);
                     ui.plk_lane = ui.lane;
                     ui.plk_trk = song.sel;
                 } else if (acc) {
@@ -666,113 +666,46 @@ static void grid_keys(uint32_t pressed)
  * and not at all when it was held for a lock), on the roll the step being entered (its note keys held). [EDIT]
  * tapped meanwhile clears the held steps' locks (EDIT alone still clears the step, its locks with it). Not while a
  * song plays (STOP TO EDIT). A lock is a motion record (motion.c): AUTOMATION's PLAY plays it, CLEAR clears it */
-static uint64_t lock_held(void)
-{
-    const track_t *t = TSEL;
-    uint32_t k, len = (uint32_t)t->p[P_SLEN], keys = fm1_in.notes & ~kb_layer;
-    uint64_t m = 0;
-    if (ui.home || ui.menu || ui.confirm || ui.layer || name_on() || !song.seq_mode || cur_page()->graph != GR_ROLL ||
-        !keys)
-        return 0;
-    if (!grid_on())                                     /* the roll: the step being entered */
-        return ui.entry_open && !live_rec_sel() && ui.cursor < len ? (uint64_t)1 << ui.cursor : 0u;
-    for (k = 0; k < 27u; k++)
-        if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len)
-            m |= (uint64_t)1 << (ui.bank * 16u + key_place(k));
+static stepmask_t lock_held(void) {
+    const track_t *t = TSEL; uint32_t k, len = (uint32_t)t->p[P_SLEN], keys = fm1_in.notes & ~kb_layer; stepmask_t m = {0, 0};
+    if (ui.home || ui.menu || ui.confirm || ui.layer || name_on() || !song.seq_mode || cur_page()->graph != GR_ROLL || !keys) return m;
+    if (!grid_on()) return ui.entry_open && !live_rec_sel() && ui.cursor < len ? sm_bit(ui.cursor) : m;
+    for (k = 0; k < 27u; k++) if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len) m = sm_set(m, ui.bank * 16u + key_place(k));
     return m;
 }
-
-/* each pass, before the grid's keys: a hit pressed on goes once its key is let go (plk_rm, grid_keys) */
-static void lock_keys(void)
-{
-    uint64_t gone = ui.plk_rm & ~lock_held();
-    uint32_t i;
-    for (i = 0; gone && i < NSTEP; i++)
-        if ((gone >> i) & 1u) {
-            if ((ui.plk_acc >> i) & 1u)
-                grid_acc(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
-            else
-                grid_hit(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
-        }
-    ui.plk_rm &= ~gone;
+static void lock_keys(void) {
+    stepmask_t gone = sm_andnot(ui.plk_rm, lock_held()); uint32_t i;
+    for (i = 0; sm_any(gone) && i < NSTEP; i++) if (sm_has(gone, i)) {
+        if (sm_has(ui.plk_acc, i)) grid_acc(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
+        else grid_hit(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
+    }
+    ui.plk_rm = sm_andnot(ui.plk_rm, gone);
 }
-
-/* KNOB k turned s with the steps `held` held: each gets (or changes) its lock of lock_id(k), from its lock or the
- * sound's own value */
-static void lock_turn(uint32_t k, int32_t s, uint64_t held)
-{
-    track_t *t = TSEL;
-    uint32_t id = lock_id(k), i;
-    const param_desc_t *d;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
-        return;
-    }
-    if (id == 0xFFu)
-        return;                                         /* (an empty card: nothing to lock) */
-    ui.plk_rm &= ~held;                                 /* (held for a lock: its hit stays) */
-    d = track_desc(t, id);
-    s = accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
-    motion_undo_take(t, 0x100u | k);                    /* (1.1.5: SAVE held takes the locks back) */
-    for (i = 0; i < NSTEP; i++) {
-        int16_t v;
-        if (!((held >> i) & 1u))
-            continue;
-        if (!motion_lock_get(t, i, id, &v))
-            v = motion_base_value(t, id);
-        if (motion_set_lock(t, i, id, (int16_t)param_turn(d, v, s)) == 2)
-            break;                                      /* (full: ui_notices says so) */
-    }
+static void lock_turn(uint32_t k, int32_t s, stepmask_t held) {
+    track_t *t = TSEL; uint32_t id = lock_id(k), i; const param_desc_t *d;
+    if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    if (id == 0xFFu) return;
+    ui.plk_rm = sm_andnot(ui.plk_rm, held); d = track_desc(t, id);
+    s = accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min); motion_undo_take(t, 0x100u | k);
+    for (i = 0; i < NSTEP; i++) { int16_t v; if (!sm_has(held, i)) continue; if (!motion_lock_get(t, i, id, &v)) v = motion_base_value(t, id); if (motion_set_lock(t, i, id, (int16_t)param_turn(d, v, s)) == 2) break; }
     motion_undo_done(t);
 }
-
-/* [EDIT] with the steps `held` held: their locks go */
-static void lock_clear(uint64_t held)
-{
-    uint32_t i, n = 0;
-    ui.plk_rm &= ~held;
-    if (!(motion_lock_steps(song.sel) & held)) {
-        ui_message("NO LOCKS");
-        return;
-    }
-    motion_undo_take(TSEL, 0);                          /* (1.1.5: SAVE held brings them back) */
-    for (i = 0; i < NSTEP; i++)
-        if ((held >> i) & 1u)
-            n += motion_clear_locks(TSEL, i);
-    motion_undo_done(TSEL);
-    ui_message(n ? "LOCKS CLEARED" : "NO LOCKS");
+static void lock_clear(stepmask_t held) {
+    uint32_t i, n = 0; ui.plk_rm = sm_andnot(ui.plk_rm, held);
+    if (!sm_any(sm_and(motion_lock_steps(song.sel), held))) { ui_message("NO LOCKS"); return; }
+    motion_undo_take(TSEL, 0);
+    for (i = 0; i < NSTEP; i++) if (sm_has(held, i)) n += motion_clear_locks(TSEL, i);
+    motion_undo_done(TSEL); ui_message(n ? "LOCKS CLEARED" : "NO LOCKS");
 }
-
-/* NUDGE (1.2, #162; core.h step_nudge): the steps `held` move by one sixteenth of a step (-8..+7) a detent: SEQ > STEP
- * with steps held (as for a lock: the grid's step keys, the roll's step being entered) and the PRESETS knob; let go,
- * PRESETS moves the cursor again (MENU > STEP PREVIEW: it sounds). SEQ > AUTOMATION's NUDGE rows (ui_events.c) are the
- * other way. They play with the track's QUANTIZE OFF (AUTOMATION's QUANTIZE row; ON, the default, plays every step on
- * its start: the message says so). One undo per turn (SAVE held), as AUTOMATION's */
-static void nudge_turn(uint64_t held, int32_t steps)
-{
-    uint32_t i;
-    int32_t v = 0;
-    char b[16] = "NUDGE ";
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
-        return;
-    }
-    ui.plk_rm &= ~held;                                 /* (a grid key held for it: its hit stays) */
-    step_undo_take(TSEL, 0x800u);                       /* (a knob turned on: one) */
-    for (i = 0; i < NSTEP; i++)
-        if ((held >> i) & 1u) {
-            v = clamp(step_nudge(&TSEL->step[i]) + (steps > 0 ? 1 : -1), -8, 7);
-            step_set_nudge(&TSEL->step[i], v);
-        }
+static void nudge_turn(stepmask_t held, int32_t steps) {
+    uint32_t i; int32_t v = 0; char b[16] = "NUDGE ";
+    if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    ui.plk_rm = sm_andnot(ui.plk_rm, held); step_undo_take(TSEL, 0x800u);
+    for (i = 0; i < NSTEP; i++) if (sm_has(held, i)) { v = clamp(step_nudge(&TSEL->step[i]) + (steps > 0 ? 1 : -1), -8, 7); step_set_nudge(&TSEL->step[i], v); }
     motion_undo_done(TSEL);
-    if (TSEL->p[P_SQNT]) {
-        ui_message("QUANTIZE IS ON");
-        return;
-    }
-    ev_nudge_fmt(b + 6, v);
-    ui_message(b);
+    if (TSEL->p[P_SQNT]) { ui_message("QUANTIZE IS ON"); return; }
+    ev_nudge_fmt(b + 6, v); ui_message(b);
 }
-
 static void step_edit(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
@@ -1123,8 +1056,8 @@ static void presets_turn(int32_t s)
 {
     const page_t *pg = cur_page();
     uint32_t g = pg->graph;
-    uint64_t held = lock_held();
-    if (held) {                                           /* STEP with steps held: their NUDGE (1.2) */
+    stepmask_t held = lock_held();
+    if (sm_any(held)) {                                           /* STEP with steps held: their NUDGE (1.2) */
         nudge_turn(held, s);
         return;
     }
@@ -1186,9 +1119,9 @@ static int page_tap(uint32_t b)
 {
     uint32_t f;
     if (b == B_EDIT && song.seq_mode && !ui.home && cur_page()->graph == GR_ROLL) {   /* STEP: EDIT clears the step */
-        uint64_t held = lock_held();
+        stepmask_t held = lock_held();
         if (chain_busy()) { ui_message("STOP TO EDIT"); return 1; }
-        if (held) {                                     /* a step held: its locks (the step stays) */
+        if (sm_any(held)) {                                     /* a step held: its locks (the step stays) */
             lock_clear(held);
             return 1;
         }
@@ -1707,12 +1640,12 @@ static void ui_input(void)
     for (k = 0; k < 4u && !kq; k++) {
         const page_t *pg = cur_page();
         int16_t *hv;
-        uint64_t held;
+        stepmask_t held;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
         if (mom_down())                                 /* (LFO + a knob, MOMENTARY or not: LFO's release opens no page) */
             ui.pg_down &= (uint16_t)~(1u << panel.btn[B_LFO]);
-        if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
+        if (sm_any(held = lock_held())) {               /* a step held on STEP: KNOB k locks (parameter locks) */
             lock_turn(k, s, held);
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;

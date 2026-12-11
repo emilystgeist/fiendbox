@@ -11,7 +11,8 @@
 #define NVOICE 12                /* voices per part, and the budget shared by all parts */
 #define NPART 4                  /* synth parts: tracks 1..4 */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
-#define NSTEP 64
+#define NSTEP 128
+#define PROJ_NSTEP_V1 64u
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
@@ -300,6 +301,25 @@ static void step_set_nudge(step_t *s, int32_t v)
  * value holds until another one changes it. One record per (track, step, id), of either kind */
 #define MOTION_LOCK 0x80u
 #define MOTION_ID(e) ((uint32_t)(e)->param & 0x7Fu)
+typedef struct { uint64_t lo, hi; } stepmask_t;
+static inline stepmask_t sm_bit(uint32_t i) {
+    stepmask_t m = {0, 0};
+    if (i < 64u) m.lo = (uint64_t)1 << i;
+    else if (i < 128u) m.hi = (uint64_t)1 << (i - 64u);
+    return m;
+}
+static inline int sm_has(stepmask_t m, uint32_t i) {
+    return i < 64u ? (int)((m.lo >> i) & 1u) : i < 128u ? (int)((m.hi >> (i - 64u)) & 1u) : 0;
+}
+static inline stepmask_t sm_set(stepmask_t m, uint32_t i) {
+    if (i < 64u) m.lo |= (uint64_t)1 << i;
+    else if (i < 128u) m.hi |= (uint64_t)1 << (i - 64u);
+    return m;
+}
+static inline int sm_any(stepmask_t m) { return (m.lo | m.hi) != 0u; }
+static inline stepmask_t sm_and(stepmask_t a, stepmask_t b) { stepmask_t r = {a.lo & b.lo, a.hi & b.hi}; return r; }
+static inline stepmask_t sm_andnot(stepmask_t a, stepmask_t b) { stepmask_t r = {a.lo & ~b.lo, a.hi & ~b.hi}; return r; }
+static inline stepmask_t sm_or(stepmask_t a, stepmask_t b) { stepmask_t r = {a.lo | b.lo, a.hi | b.hi}; return r; }
 typedef struct { uint8_t place, param; int8_t value; } motion_event_t;
 typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
 _Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");

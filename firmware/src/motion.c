@@ -9,6 +9,18 @@
  * what would sound without it: the latest automation event of the pass up to that step, else the sound's own value
  * (motion_unlock). A lock lasts the whole step, its RATCH parts too; swing only moves the step's start. */
 static motion_store_t motion;
+static uint32_t motion_hi[(MOTION_MAX + 31u) / 32u];
+static inline uint32_t motion_step_of(uint32_t idx, uint8_t place) {
+    return (place & 63u) | (((motion_hi[idx >> 5] >> (idx & 31u)) & 1u) << 6);
+}
+static inline void motion_step_set_hi(uint32_t idx, uint32_t step) {
+    if (step >= 64u) motion_hi[idx >> 5] |= 1u << (idx & 31u);
+    else motion_hi[idx >> 5] &= ~(1u << (idx & 31u));
+}
+static inline void motion_copy_slot(uint32_t dst, uint32_t src) {
+    motion.event[dst] = motion.event[src];
+    motion_step_set_hi(dst, motion_step_of(src, motion.event[src].place));
+}
 static int16_t motion_base[NTRK][P_COUNT];
 static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u];
 static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u];   /* the ids a lock holds now (put back at the next step) */
@@ -68,21 +80,21 @@ static uint32_t motion_lock_count(const track_t *t)
     return n;
 }
 /* the steps of track k that hold a lock, bit s = step s (the roll and the grid mark them) */
-static uint64_t motion_lock_steps(uint32_t k)
+static stepmask_t motion_lock_steps(uint32_t k)
 {
     uint32_t i;
-    uint64_t m = 0;
+    stepmask_t m = {0, 0};
     for (i = 0; i < motion.count; i++)
         if ((motion.event[i].place >> 6) == k && (motion.event[i].param & MOTION_LOCK))
-            m |= (uint64_t)1 << (motion.event[i].place & 63u);
+            m = sm_set(m, motion_step_of(i, motion.event[i].place));
     return m;
 }
 /* the lock of track t on step / id: 1 and its value in *v, 0 = none */
 static int motion_lock_get(const track_t *t, uint32_t step, uint32_t id, int16_t *v)
 {
-    uint32_t i, place = trk_index(t) << 6 | step;
+    uint32_t i;
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place == place && motion.event[i].param == (id | MOTION_LOCK)) {
+        if ((motion.event[i].place >> 6) == trk_index(t) && motion_step_of(i, motion.event[i].place) == step && motion.event[i].param == (id | MOTION_LOCK)) {
             *v = motion.event[i].value;
             return 1;
         }
@@ -151,7 +163,7 @@ static void motion_clear(track_t *t)
     uint32_t f = motion_guard(), k = trk_index(t), i, n = 0;
     motion_restore(t);
     for (i = 0; i < motion.count; i++)
-        if ((motion.event[i].place >> 6) != k) motion.event[n++] = motion.event[i];
+        if ((motion.event[i].place >> 6) != k) { if (n != i) motion_copy_slot(n, i); n++; }
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
     motion.on &= (uint8_t)~(1u << k);
@@ -172,9 +184,9 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     value = (int16_t)param_fit(d, value);                    /* (a retired KIT: the kit it plays) */
     f = motion_guard();
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place == (k << 6 | step) && MOTION_ID(&motion.event[i]) == id) break;
+        if ((motion.event[i].place >> 6) == k && motion_step_of(i, motion.event[i].place) == step && MOTION_ID(&motion.event[i]) == id) break;
     if (i == MOTION_MAX) { motion_full = 1; motion_unguard(f); return 2; }
-    motion.event[i].place = (uint8_t)(k << 6 | step);
+    motion.event[i].place = (uint8_t)(k << 6 | (step & 63u)); motion_step_set_hi(i, step);
     motion.event[i].param = (uint8_t)(id | kind);
     motion.event[i].value = (int8_t)value;
     RING_PUBLISH();
@@ -190,10 +202,10 @@ static int motion_set_lock(track_t *t, uint32_t step, uint32_t id, int16_t value
 }
 static void motion_delete_event(track_t *t, uint32_t step, uint32_t id)   /* (either kind) */
 {
-    uint32_t f = motion_guard(), place = trk_index(t) << 6 | step, i, n = 0;
+    uint32_t f = motion_guard(), i, n = 0;
     motion_restore(t);
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place != place || MOTION_ID(&motion.event[i]) != id) motion.event[n++] = motion.event[i];
+        if ((motion.event[i].place >> 6) != trk_index(t) || motion_step_of(i, motion.event[i].place) != step || MOTION_ID(&motion.event[i]) != id) { if (n != i) motion_copy_slot(n, i); n++; }
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
     motion_unguard(f);
@@ -205,8 +217,8 @@ static uint32_t motion_clear_locks(track_t *t, uint32_t step)
     uint32_t f = motion_guard(), k = trk_index(t), i, n = 0, gone;
     for (i = 0; i < motion.count; i++) {
         const motion_event_t *e = &motion.event[i];
-        if ((e->place >> 6) == k && (e->param & MOTION_LOCK) && (step >= NSTEP || (e->place & 63u) == step)) continue;
-        motion.event[n++] = *e;
+        if ((e->place >> 6) == k && (e->param & MOTION_LOCK) && (step >= NSTEP || motion_step_of(i, e->place) == step)) continue;
+        if (n != i) motion_copy_slot(n, i); n++;
     }
     gone = motion.count - n;
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
@@ -251,7 +263,7 @@ static __attribute__((noinline)) void motion_unlock(track_t *t, uint32_t step, c
         v = motion_base[k][id];
         for (i = 0; i < m->count; i++) {
             const motion_event_t *e = &m->event[i];
-            int32_t s = (int32_t)(e->place & 63u);
+            int32_t s = (int32_t)motion_step_of(i, e->place);
             if ((e->place >> 6) != k || e->param != id || s > (int32_t)step || s <= best)
                 continue;                               /* (e->param == id: automation only, no MOTION_LOCK) */
             best = s;
@@ -277,7 +289,7 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, con
     for (i = 0; i < m->count; i++) {
         const motion_event_t *e = &m->event[i];
         uint32_t id = MOTION_ID(e);
-        if (e->place != (k << 6 | step) || ((e->param & MOTION_LOCK) && !play)) continue;
+        if ((e->place >> 6) != k || motion_step_of(i, e->place) != step || ((e->param & MOTION_LOCK) && !play)) continue;
         const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
         t->p[id] = (int16_t)param_fit(d, e->value);
         motion_active[k][id / 32u] |= 1u << (id % 32u);
@@ -312,9 +324,9 @@ static int motion_replace_track(track_t *t, const motion_store_t *in)
 /* the record of track t on step / id (either kind): its index, -1 none */
 static int32_t motion_find(const track_t *t, uint32_t step, uint32_t id)
 {
-    uint32_t i, place = trk_index(t) << 6 | step;
+    uint32_t i;
     for (i = 0; i < motion.count; i++)
-        if (motion.event[i].place == place && MOTION_ID(&motion.event[i]) == id)
+        if ((motion.event[i].place >> 6) == trk_index(t) && motion_step_of(i, motion.event[i].place) == step && MOTION_ID(&motion.event[i]) == id)
             return (int32_t)i;
     return -1;
 }
@@ -324,12 +336,12 @@ static uint32_t motion_rows(uint32_t k, uint8_t *idx)
     uint32_t i, j, n = 0;
     for (i = 0; i < motion.count; i++) {
         const motion_event_t *e = &motion.event[i];
-        uint32_t key = (uint32_t)(e->place & 63u) << 7 | MOTION_ID(e);
+        uint32_t key = motion_step_of(i, e->place) << 7 | MOTION_ID(e);
         if ((e->place >> 6) != k)
             continue;
         for (j = n; j > 0u; j--) {                       /* (insertion: at most MOTION_MAX) */
             const motion_event_t *o = &motion.event[idx[j - 1u]];
-            if (((uint32_t)(o->place & 63u) << 7 | MOTION_ID(o)) <= key)
+            if ((motion_step_of(j, o->place) << 7 | MOTION_ID(o)) <= key)
                 break;
             idx[j] = idx[j - 1u];
         }
@@ -354,9 +366,9 @@ static int motion_move(track_t *t, uint32_t i, uint32_t step, uint32_t id, int16
     if (v < d->min || v > d->max || v < -64 || v > 127)
         return 1;
     f = motion_guard();
-    if (motion.event[i].place != (trk_index(t) << 6 | step) || MOTION_ID(&motion.event[i]) != id)
+    if ((motion.event[i].place >> 6) != trk_index(t) || motion_step_of(i, motion.event[i].place) != step || MOTION_ID(&motion.event[i]) != id)
         motion_restore(t);                              /* (a value alone: what sounds stays) */
-    motion.event[i].place = (uint8_t)(trk_index(t) << 6 | step);
+    motion.event[i].place = (uint8_t)(trk_index(t) << 6 | (step & 63u)); motion_step_set_hi(i, step);
     motion.event[i].param = (uint8_t)((motion.event[i].param & MOTION_LOCK) | id);
     motion.event[i].value = (int8_t)param_fit(d, v);
     motion_unguard(f);
@@ -380,7 +392,7 @@ static uint32_t motion_sound_loaded(track_t *t, uint32_t from, uint32_t to)
         const motion_event_t *e = &motion.event[i];
         if ((e->place >> 6) == k && motion_engine_id(MOTION_ID(e)))
             continue;
-        motion.event[n++] = *e;
+        if (n != i) motion_copy_slot(n, i); n++;
     }
     gone = motion.count - n;
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
