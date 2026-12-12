@@ -706,10 +706,19 @@ static void nudge_turn(stepmask_t held, int32_t steps) {
     if (TSEL->p[P_SQNT]) { ui_message("QUANTIZE IS ON"); return; }
     ev_nudge_fmt(b + 6, v); ui_message(b);
 }
+static void step_cond_turn(step_t *st, int32_t steps) {
+    uint32_t c = step_cond(st);
+    int32_t idx = c ? (int32_t)(9u + c) : (int32_t)((100u - step_chance(st) + 5u) / 10u);
+    idx = clamp(idx + (steps > 0 ? 1 : -1), 0, 9 + (int32_t)COND_COUNT);
+    if (idx == 0) st->probability = 0u;
+    else if (idx <= 9) step_set_chance(st, (uint32_t)(100 - idx * 10));
+    else step_set_cond(st, (uint32_t)(idx - 9));
+}
 static void step_edit(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t i;
+    if (slot == 3u) { step_cond_turn(st, steps); return; }
     if (drum_track(TSEL)) {
         grid_edit(slot, steps);
         return;

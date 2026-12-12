@@ -1,3 +1,16 @@
+static uint16_t seq_pass[NTRK];
+static uint8_t seq_prev_hit[NTRK];
+static int seq_cond_ok(uint32_t k, uint32_t cond) {
+    static const uint8_t A[21] = {1,2,1,2,3,1,2,3,4,1,2,3,4,5,6,1,2,3,4,5,8};
+    static const uint8_t B[21] = {2,2,3,3,3,4,4,4,4,6,6,6,6,6,6,8,8,8,8,8,8};
+    uint32_t pass = seq_pass[k] == 0xFFFFu ? 0u : seq_pass[k];
+    if (cond == 1u) return pass == 0u;
+    if (cond == 2u) return pass != 0u;
+    if (cond == 3u) return seq_prev_hit[k] != 0u;
+    if (cond == 4u) return seq_prev_hit[k] == 0u;
+    if (cond >= 5u && cond <= 25u) return (pass % B[cond - 5u]) + 1u == A[cond - 5u];
+    return 1;
+}
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Keyboard, scale, arpeggiator, sequencer and transport.
@@ -831,7 +844,7 @@ static void seq_start(void)
     for (i = 0; i < NTRK; i++) {                   /* every track from its step 0, together */
         track_t *t = &trk[i];
         t->seq_idx = (uint16_t)(t->p[P_SLEN] - 1);
-        t->seq_pos = 0x7FFFFFFF;                   /* step 0 fires on the first block */
+        t->seq_pos = 0x7FFFFFFF; seq_pass[i] = 0xFFFFu; seq_prev_hit[i] = 1u;
         t->rskip_n = 0;
         t->rh_n = 0;
         t->rat_left = 0;
@@ -1034,8 +1047,7 @@ static __attribute__((noinline)) void seq_play(track_t *t, uint32_t idx, uint32_
     const step_t *s = &seq_steps(t)[idx];
     const motion_store_t *m = chain_motion(t);
     uint32_t skip = SEQ_ROLLED, i, k;
-    if (step_chance(s) < 100u && rng() % 100u >= step_chance(s))
-        skip = SEQ_MISS;
+    { uint32_t k = (uint32_t)(t - trk), cond = step_cond(s), ok = cond ? (uint32_t)seq_cond_ok(k, cond) : (step_chance(s) == 100u || rng() % 100u < step_chance(s)); if (!ok) skip = SEQ_MISS; if (s->time == ST_NOTE && (s->n || s->hit)) seq_prev_hit[k] = (uint8_t)ok; }
     if (m)
         motion_step(t, idx, m, skip == SEQ_ROLLED);
     if (t->rskip_n && t->rskip_idx == idx) {
@@ -1123,7 +1135,7 @@ static void seq_tick(track_t *t, uint32_t n)
             pfx_seed = pfx_seed * 1664525u + 1013904223u;
             t->seq_idx = (uint16_t)((pfx_seed >> 16) % len);
         } else {
-            t->seq_idx = (uint16_t)((t->seq_idx + 1u) % len);
+            t->seq_idx = (uint16_t)((t->seq_idx + 1u) % len); if (t->seq_idx == 0u) seq_pass[(uint32_t)(t - trk)]++;
         }
         rec_hold(t, t->seq_idx, len);
         if (t->p[P_SQNT] && !t->nd_fired)

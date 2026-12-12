@@ -7,7 +7,7 @@ music of old JRPG dungeons (Shin Megami Tensei, King's Field, Shadow Hearts) as 
 of **GHOULBOX** (Jason Persinger's dungeon-synth firmware), which is itself a fork of **Felucca** by Hügelton
 Instruments (1.4.1), with ideas and code adapted from **JIANT FM** by Juan Ignacio Antonucci.
 
-Version 0.8 (HOME held > ABOUT). A hobby project, tested on one FM-1: **install at your own risk.**
+Version 0.9 (HOME held > ABOUT). A hobby project, tested on one FM-1: **install at your own risk.**
 
 **Guide:** [docs/GUIDE.md](docs/GUIDE.md): the scenes, the familiars, the coven and the formulas.
 

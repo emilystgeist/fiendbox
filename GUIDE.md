@@ -42,7 +42,7 @@ other nine factory patterns are in D minor, so set a track's ROOT when you mix t
 
 ## 3. How it looks
 
-**The palette** is FIEND. The older palettes are still there in **MENU > DISPLAY > COLOR**.
+**The palette** is FIEND, and all palettes are tuned with darker surfaces and higher contrast. Switch them in **MENU > DISPLAY > COLOR**.
 
 **Familiars.** Tap **EDIT** and most engines draw a creature where a plain waveform used to be. Each engine has its own
 species, and the creature is made from the sound:
@@ -116,7 +116,17 @@ by ear:
 The formulas are the heaviest sounds in the firmware, and FLOAT most of all. FIENDBOX has been tried with a few at once;
 if a busy song crackles, use fewer FLOAT voices or switch some to BYTE.
 
-## 5. Where things are
+## 5. Sequencer: 128 steps & Trig Conditions
+
+- **128-step patterns.** Track length (**LEN**, `P_SLEN`) reaches **128 steps** (eight 16-step bars) on both the Piano Roll and Drum Grid, with full parameter-lock, nudge, and flash save support across banks 1–8.
+- **Trig Conditions (KNOB 4 in SEQ > STEP).** On **SEQ > STEP** (both Drum Grid and Piano Roll), **KNOB 4 (`COND`)** sets per-step probability and Elektron-style conditional trigs:
+  - **100% to 10%**: probability percentage (`100%` always plays).
+  - **1ST / !1ST**: plays only on the first loop pass, or only after the first pass.
+  - **PRE / !PRE**: plays only if the preceding evaluated trig on that track fired (or missed).
+  - **1:2 .. 8:8**: deterministic pass-ratio conditions (`1:2`, `2:2`, `1:3`..`3:3`, `1:4`..`4:4`, `1:6`..`6:6`, `1:8`..`8:8`).
+  - Parameter locks on a step follow its trig condition.
+
+## 6. Where things are
 
 | To do this | Go to |
 |---|---|
@@ -129,14 +139,14 @@ if a busy song crackles, use fewer FLOAT voices or switch some to BYTE.
 | Find the formula sounds | PRESETS, on a LOFI track, after RECORDER |
 | Check the version | hold HOME, **SYSTEM > ABOUT** |
 
-## 6. Backups and recovery
+## 7. Backups and recovery
 
 The installer does not make a backup. Open the web editor, connect, and on the Settings tab press **Save backup** before
 every install. If FIENDBOX won't start, switch the FM-1 off and on again while holding **OCT-**: it starts in a USB rescue,
 where the installer still works. To go back, install Felucca from its installer and restore the backup in its editor; its
 "Return to official V15" puts M-VAVE's own firmware back.
 
-## 7. Credits
+## 8. Credits
 
 FIENDBOX is built on **GHOULBOX** by Jason Persinger and **Felucca** by Leo Kuroshita / Hügelton Instruments, and adapts
 code from **JIANT FM** by Juan Ignacio Antonucci (the creatures, the coven's swimming, bytebeat and floatbeat). The

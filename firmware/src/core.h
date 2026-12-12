@@ -23,7 +23,7 @@
 #endif
 #include "fl_jedec.h"                  /* FIENDBOX: the flash chips the app accepts */
 #ifndef FIENDBOX_VERSION
-#define FIENDBOX_VERSION "0.8"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
+#define FIENDBOX_VERSION "0.9"   /* GHOULBOX's own: the ABOUT screen; the editor's version string ends " GB" it */
 #endif
 #define NENGINES 15u             /* SLICE 13 (reserved without FELUCCA_SLICE: never offered), GURDY 14 (GHOULBOX):
                                   * every engine keeps its number in every build */
@@ -268,7 +268,12 @@ typedef struct {                 /* a step as formats 1..4 (projects to FUN4) st
 } step8_t;
 
 /* Probability keeps zero-initialized and legacy patterns at 100%. */
-static uint32_t step_chance(const step_t *s) { return !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
+#define COND_BASE 102u
+#define COND_COUNT 25u
+static const char *const COND_NAME[COND_COUNT] = {"1ST","!1ST","PRE","!PRE","1:2","2:2","1:3","2:3","3:3","1:4","2:4","3:4","4:4","1:6","2:6","3:6","4:6","5:6","6:6","1:8","2:8","3:8","4:8","5:8","8:8"};
+static inline uint32_t step_cond(const step_t *s) { return (s->probability >= COND_BASE && s->probability < COND_BASE + COND_COUNT) ? (s->probability - COND_BASE + 1u) : 0u; }
+static inline void step_set_cond(step_t *s, uint32_t c) { s->probability = (uint8_t)(c >= 1u && c <= COND_COUNT ? COND_BASE + c - 1u : 0u); }
+static uint32_t step_chance(const step_t *s) { return step_cond(s) ? 100u : !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
 static void step_set_chance(step_t *s, uint32_t chance) { s->probability = (uint8_t)(chance >= 100u ? 0u : chance ? chance : 101u); }
 /* RATCH: a NOTE step plays its notes and hits this many times (1..4), in equal parts of the step; every older
  * pattern holds 0 there, x1 */

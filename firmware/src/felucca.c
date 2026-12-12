@@ -36,7 +36,7 @@
 #define FELUCCA_ID "FM-1_666005"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "0.8" /* shown in the menu, the console and the editor; build.py --release X.Y */
+#define FELUCCA_VERSION "0.9" /* shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"

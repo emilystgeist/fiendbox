@@ -878,6 +878,13 @@ static void engine_columns(void)
     draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
     draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
 }
+static void draw_cond_col(const step_t *st) {
+    uint32_t c = step_cond(st), ch = step_chance(st); char b[8];
+    if (c) { draw_column(3, "COND", COND_NAME[c - 1u], "", VAL(3u), -1, ICON_PROB); return; }
+    fmt_int(b, (int32_t)ch);
+    draw_column(3, "COND", b, "%", ch < 100u ? VAL(3u) : T_DIM, (int32_t)ch * 10, ICON_PROB);
+}
+
 static void draw_columns(void)
 {
     uint32_t c;
@@ -1129,7 +1136,7 @@ static void draw_columns(void)
         draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
         draw_column(1, "LANE", drum_lane_name(TSEL, ui.lane), "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "HIT", on ? "ON" : "--", "", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);
-        draw_column(3, "ACC", ac ? "ON" : "--", "", ac ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        (void)ac; draw_cond_col(st);
         return;
     }
     if (cur_page()->scope == SC_STEP) {
@@ -1163,8 +1170,7 @@ static void draw_columns(void)
             draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
             draw_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1, ICON_AUTO);
             draw_column(2, "TIME", TIME_N[st->time % 3u], "", VAL(2u), -1, ICON_AUTO);
-            draw_column(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], "",
-                        VAL(3u), -1, ICON_AUTO);
+            (void)FLAG_N; draw_cond_col(st);
         }
         return;
     }
