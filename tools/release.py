@@ -92,8 +92,8 @@ def main():
 
     run(["./build_device.sh"])
     pkg = ROOT / "build/felucca.fwsc"
-    if f" GB{ver}\0".encode() not in (ROOT / "build/felucca.bin").read_bytes():    # editor.c's identity string
-        die(f"build/felucca.bin does not carry GB{ver} (the package is compressed: the image is checked)")
+    if f" FB{ver}\0".encode() not in (ROOT / "build/felucca.bin").read_bytes():    # editor.c's identity string
+        die(f"build/felucca.bin does not carry FB{ver} (the package is compressed: the image is checked)")
     run([sys.executable, "tools/build.py", "--gen-only"], quiet=True)    
     run(["sh", "tests/run_tests.sh"], env={"AC79_SDK": os.environ.get("AC79_SDK", str(Path.home() / "fw-AC79_AIoT_SDK"))},
         quiet=True)
