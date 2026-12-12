@@ -575,7 +575,7 @@ static int test_sound_loads(void)
         memcpy(legacy.t[ti].p, decoded.t[ti].p, 61u * sizeof(int16_t));
         memcpy(legacy.t[ti].p + 61, decoded.t[ti].p + P_E0, 8u * sizeof(int16_t));
         legacy.t[ti].engine = decoded.t[ti].engine; legacy.t[ti].preset = decoded.t[ti].preset;
-        for (uint32_t st = 0; st < NSTEP; st++) memcpy(&legacy.t[ti].step[st], &decoded.t[ti].step[st], sizeof(step10_t));
+        for (uint32_t st = 0; st < PROJ_NSTEP_V1; st++) memcpy(&legacy.t[ti].step[st], &decoded.t[ti].step[st], sizeof(step10_t));
     }
     legacy.t[3].engine = 0;
     legacy.g[G_TAPE] = 71; legacy.g[G_CRSH] = 43;          /* (ids 25, 26: the drum part's level / send then) */
@@ -586,7 +586,7 @@ static int test_sound_loads(void)
     bad += check("old GM projects (the drum part) load as DRUM's kit, their mix and steps kept",
                  trk[3].eng_req == ENGI_DRUM && trk[3].preset == 0u && perc_kit(&trk[3]) &&
                  trk[3].p[P_LEVEL] == 71 && trk[3].p[P_REV] == 43 && trk[3].p[P_SDIV] == 3 &&
-                 !memcmp(trk[3].step, before.step, sizeof trk[3].step));
+                 !memcmp(trk[3].step, before.step, PROJ_NSTEP_V1 * sizeof(step_t)));
     bad += check("  their GM hits play as drums", gm_hits_play(&trk[3]));
     bad += check("  its old drum channel (10, in id 24) loads as REVERB TYPE ROOM", song.g[G_RTYPE] == 0);
     bad += check("  its old drum level / send (ids 25, 26) load as TAPE / CRSH off", song.g[G_TAPE] == 0 && song.g[G_CRSH] == 0);
@@ -1251,13 +1251,15 @@ static int test_grid(void)
     turn(EN_K2, 1);
     turn(EN_K3, 1);
     ok = ui.cursor == 2u && ui.lane == 2u && t->step[2].hit == 1u << DV_CLAP;
-    turn(EN_K4, 1);
-    ok &= t->step[2].acc == 1u << DV_CLAP;
     turn(EN_K3, -1);
     ok &= !t->step[2].hit && !t->step[2].acc && t->step[2].time == ST_REST;
+    frame(); turn(EN_K3, 1); frame();
     turn(EN_K4, 1);
-    ok &= t->step[2].hit == 1u << DV_CLAP && t->step[2].acc == 1u << DV_CLAP;
-    bad += check("KNOB 1 STEP, 2 LANE, 3 HIT on / off, 4 ACC (an accent adds the hit)", ok);
+    ok &= (t->step[2].hit == (1u << DV_CLAP)) && step_chance(&t->step[2]) == 90u && !step_cond(&t->step[2]);
+    for (int ci = 0; ci < 9; ci++) turn(EN_K4, 1);
+    ok &= step_cond(&t->step[2]) == 1u;
+    t->step[2].probability = 0u;
+    bad += check("KNOB 1 STEP, 2 LANE, 3 HIT on / off, 4 COND (probability & trig conditions)", ok);
     press(B_EDIT);
     bad += check("EDIT: the cursor step cleared, on to the next", t->step[2].time == ST_REST && !t->step[2].hit && ui.cursor == 3u &&
                  grid_on());
@@ -1416,7 +1418,7 @@ static int test_favorites(void)
     TSEL->p[P_AMODE] = 2;
     go_page(GR_BROWSE);
     before = *TSEL;
-    turn(EN_K3, 1);
+    frame(); turn(EN_K3, 1); frame();
     turn(EN_K4, 1);
     pos = preset_pos(&total);
     bad += check("FAV and LIST mark/filter the current sound without loading or touching its steps",
@@ -8638,6 +8640,7 @@ static int test_song_lanes_drawn(void)
     int32_t xb, y0, y1, y2;
     uint32_t k;
     ui_power_on();
+    track_defaults_steps(&trk[3]);
     trk[0].p[P_SLEN] = 16; trk[0].p[P_SDIV] = 2;
     project_save(0); project_save(1);
     fm1_ms += 1000u;

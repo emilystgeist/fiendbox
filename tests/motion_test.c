@@ -95,7 +95,7 @@ static int compact_project(void)
         for (uint32_t j = 0; j < 61u; j++) old.t[k].p[j] = before.t[k].p[j];
         for (uint32_t j = 0; j < 8u; j++) old.t[k].p[61u + j] = before.t[k].p[P_E0 + j];
         old.t[k].engine = before.t[k].engine; old.t[k].preset = before.t[k].preset;
-        for (uint32_t j = 0; j < NSTEP; j++) memcpy(&old.t[k].step[j], &before.t[k].step[j], sizeof(step10_t));
+        for (uint32_t j = 0; j < PROJ_NSTEP_V1; j++) memcpy(&old.t[k].step[j], &before.t[k].step[j], sizeof(step10_t));
     }
     old.chain.count = before.chain.count;              /* (the rows of FUN6: one slot each) */
     for (uint32_t r = 0; r < CHAIN_ROWS; r++) {
@@ -123,7 +123,7 @@ static void pack_fun7_89(project_store_t *out, const project_t *q, const motion_
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < 89u; i++) b[pos++] = (uint8_t)(q->t[t].p[i < 81u ? i : P_E0 + i - 81u] + 64);
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
-        for (i = 0; i < NSTEP; i++) {
+        for (i = 0; i < PROJ_NSTEP_V1; i++) {
             const step_t *s = &q->t[t].step[i];
             memcpy(b + pos, s->note, 4); pos += 4;
             b[pos++] = (uint8_t)(s->n | s->time << 3 | s->flags << 5);
@@ -458,7 +458,7 @@ static int lock_playback(void)
     ok = !motion_set_lock(t, 2, P_REV, 100) && !motion_set_event(t, 4, P_REV, 60) && !motion_set_lock(t, 6, P_REV, 90);
     bad += check("a lock is one of the shared 64 records, bit 7 of its id (MOTION_LOCK)", ok && motion.count == 3u &&
         motion.event[0].param == (P_REV | MOTION_LOCK) && motion.event[1].param == P_REV && motion_lock_count(t) == 2u &&
-        motion_count(t) == 3u && motion_lock_steps(0) == ((1u << 2) | (1u << 6)));
+        motion_count(t) == 3u && motion_lock_steps(0).lo == ((1u << 2) | (1u << 6)));
     bad += check("lock: its value on its step only, back after it (the sound's own, or the automation held)",
         lock_passes(t, want));
     lock_next(t); lock_next(t); lock_next(t);
@@ -620,7 +620,7 @@ static int lock_ui(void)
     bad += check("the grid on SEQ > STEP; the locks' knobs: HOME's (DRUM: E2..E5)", grid_on() && lock_id(0) == P_E1 &&
         lock_id(3) == P_E4);
     lk_down(k4);
-    bad += check("a step key down: its step held (an empty one gets its hit at once)", lock_held() == (1u << 4) &&
+    bad += check("a step key down: its step held (an empty one gets its hit at once)", lock_held().lo == (1u << 4) &&
         (t->step[4].hit & 1u));
     turn(EN_K1, 3);
     ok = motion_lock_get(t, 4, P_E1, &v) && v == motion_base_value(t, P_E1) + 3;
@@ -629,7 +629,7 @@ static int lock_ui(void)
         motion_lock_get(t, 4, P_E1, &v) && v == motion_base_value(t, P_E1) + 5 && t->p[P_E1] == motion_base_value(t, P_E1));
     lk_up(k4);
     bad += check("  let go: the hit stays, the lock is there, the sound unchanged", (t->step[4].hit & 1u) &&
-        motion_lock_count(t) == 1u && !lock_held());
+        motion_lock_count(t) == 1u && !sm_any(lock_held()));
     lk_down(k0);
     turn(EN_K2, -4);
     lk_up(k0);
@@ -649,7 +649,7 @@ static int lock_ui(void)
     bad += check("a step held + [EDIT]: its locks go, the step and the others' locks stay", motion_lock_count(t) == 2u &&
         !motion_lock_get(t, 4, P_E1, &v) && motion_lock_get(t, 0, P_E4, &v) && (t->step[4].hit & 1u) &&
         str_eq(ui.msg, "LOCKS CLEARED"));
-    bad += check("the steps with a lock (the grid marks them): step 1", motion_lock_steps(3) == 1u);
+    bad += check("the steps with a lock (the grid marks them): step 1", motion_lock_steps(3).lo == 1u);
     open_family(FAM_FX);                                 /* the lock's knobs: the sound page shown last */
     open_family(FAM_SEQ);
     frame();
@@ -669,20 +669,20 @@ static int lock_ui(void)
     for (kn = 0; kn < 27u && kb_map(t, kn) > 127u; kn++)
         ;
     lk_down(kn);                                         /* (1.2, #133: not armed, a key only plays: no step held) */
-    ok = !ui.entry_open && !lock_held() && !t->step[0].n;
+    ok = !ui.entry_open && !sm_any(lock_held()) && !t->step[0].n;
     turn(EN_K3, 4);
     lk_up(kn);
     bad += check("the roll, not armed: a key held writes no step and holds none; KNOB 3 locks nothing",
                  ok && !motion_lock_count(t) && !t->step[0].n && ui.cursor == 0u);
     song.rec = 1;                                        /* armed, stopped: step recording */
     lk_down(kn);
-    ok = ui.entry_open && lock_held() == 1u && t->step[0].n == 1u;
+    ok = ui.entry_open && lock_held().lo == 1u && t->step[0].n == 1u;
     turn(EN_K3, 4);                                      /* ANALOG's HOME: E5 E6 ATK REL */
     bad += check("the roll, armed (step recording): a note key held (the entry) is the step held; KNOB 3 locks ATK, TIME untouched", ok &&
         motion_lock_get(t, 0, P_ATK, &v) && v == t->p[P_ATK] + 4 && t->step[0].time == ST_NOTE);
     lk_up(kn);
     bad += check("  let go: the note and the lock on step 1, the cursor on", ui.cursor == 1u && t->step[0].n == 1u &&
-        motion_lock_count(t) == 1u && motion_lock_steps(0) == 1u);
+        motion_lock_count(t) == 1u && motion_lock_steps(0).lo == 1u);
     cursor_set(0);
     press(B_EDIT);
     bad += check("  [EDIT] alone clears the step and its locks", !t->step[0].n && !motion_lock_count(t));

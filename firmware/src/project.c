@@ -617,26 +617,45 @@ static int proj_pack(project_store_t *out, const project_t *q)
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     if (q->g[G_AMB] < 0 || q->g[G_AMB] > 127 || q->g[G_CRKL] < 0 || q->g[G_CRKL] > 127) return 0;
-    memcpy(b + 8, q->g, PROJ_NG * sizeof q->g[0]); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[65] = 1u; b[66] = P_COUNT;
+    int use_sparse = 0;
+    for (t = 0; t < NTRK && !use_sparse; t++)
+        for (i = PROJ_NSTEP_V1; i < NSTEP; i++) {
+            const step_t *st = &q->t[t].step[i];
+            if (st->n || st->time == ST_TIE || st->flags || st->hit || st->acc || (st->probability && st->probability != 100u)) { use_sparse = 1; break; }
+        }
+    memcpy(b + 8, q->g, PROJ_NG * sizeof q->g[0]); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[65] = (uint8_t)use_sparse; b[66] = P_COUNT;
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < P_COUNT; i++) {
-            if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
-            b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+            int32_t pv = q->t[t].p[i];
+            if (i == P_SLEN && pv == 128) { b[pos++] = 192u; continue; }
+            if (pv < -64 || pv > 127) return 0;
+            b[pos++] = (uint8_t)(pv + 64);
         }
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
-        uint32_t cnt_pos = pos++, cnt = 0;
-        for (i = 0; i < NSTEP; i++) {
-            const step_t *s = &q->t[t].step[i]; uint32_t r = step_ratchet(s) - 1u, nd = (uint32_t)step_nudge(s) & 15u;
-            if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) || s->probability > 101u) return 0;
-            if (!s->n && s->time == ST_NOTE && !s->flags && !s->hit && !s->acc && s->probability == 100u && !s->note[0] && !s->note[1] && !s->note[2] && !s->note[3]) continue;
-            if (pos + 10u + sizeof q->chain + sizeof q->motion > PROJ_DREAM_OFF) return 0;
-            b[pos++] = (uint8_t)i;
-            for (uint32_t j = 0; j < 4u; j++) b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | (nd >> j & 1u) << 7);
-            b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
-            b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7); b[pos++] = s->hit; b[pos++] = s->acc & s->hit;
-            b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7); cnt++;
+        if (use_sparse) {
+            uint32_t cnt_pos = pos++, cnt = 0;
+            for (i = 0; i < NSTEP; i++) {
+                const step_t *s = &q->t[t].step[i]; uint32_t r = step_ratchet(s) - 1u, nd = (uint32_t)step_nudge(s) & 15u;
+                if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) || s->probability > 126u) return 0;
+                if (!s->n && s->time != ST_TIE && !s->flags && !s->hit && !s->acc && (s->probability == 0u || s->probability == 100u)) continue;
+                if (pos + 10u + sizeof q->chain + sizeof q->motion > PROJ_DREAM_OFF) return 0;
+                b[pos++] = (uint8_t)i;
+                for (uint32_t j = 0; j < 4u; j++) b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | (nd >> j & 1u) << 7);
+                b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
+                b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7); b[pos++] = s->hit; b[pos++] = s->acc & s->hit;
+                b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7); cnt++;
+            }
+            b[cnt_pos] = (uint8_t)cnt;
+        } else {
+            for (i = 0; i < PROJ_NSTEP_V1; i++) {
+                const step_t *s = &q->t[t].step[i]; uint32_t r = step_ratchet(s) - 1u, nd = (uint32_t)step_nudge(s) & 15u;
+                if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) || s->probability > 126u) return 0;
+                for (uint32_t j = 0; j < 4u; j++) b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | (nd >> j & 1u) << 7);
+                b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
+                b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7); b[pos++] = s->hit; b[pos++] = s->acc & s->hit;
+                b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7);
+            }
         }
-        b[cnt_pos] = (uint8_t)cnt;
     }
     if (pos + sizeof q->chain + sizeof q->motion > PROJ_DREAM_OFF) return 0;
     memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
@@ -741,12 +760,14 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         proj_rtype_room(q->g);
     for (t = 0; t < NTRK; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
-        for (i = 0; i < np; i++) { if (b[pos] > 191u) return 0; values[i] = (int16_t)b[pos++] - 64; }
+        for (i = 0; i < np; i++) { if (v10 && i == P_SLEN && b[pos] == 192u) { values[i] = 128; pos++; continue; } if (b[pos] > 191u) return 0; values[i] = (int16_t)b[pos++] - 64; }
         q->t[t].engine = b[pos++]; q->t[t].preset = b[pos++];
         if (q->t[t].engine >= NENGINES) return 0;
         for (i = 0; i < P_COUNT; i++) def[i] = param_desc_of(q->t[t].engine, i)->def;
         params_by_count(q->t[t].p, values, np, def);
         int sparse = v10 && b[65] == 1u; uint32_t nsteps_in = sparse ? b[pos++] : PROJ_NSTEP_V1;
+        if (sparse) { for (i = 0; i < NSTEP; i++) { q->t[t].step[i].time = ST_REST; q->t[t].step[i].vel = 100; } }
+        else { for (i = PROJ_NSTEP_V1; i < NSTEP; i++) q->t[t].step[i].time = ST_REST; }
         if (nsteps_in > NSTEP) return 0;
         for (uint32_t k = 0; k < nsteps_in; k++) {
             uint32_t idx = sparse ? b[pos++] : k;
@@ -756,7 +777,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             meta = b[pos++]; s->n = meta & 7u; s->time = (meta >> 3) & 3u; s->flags = (meta >> 5) & 3u;
             s->vel = b[pos] & 127u; meta |= (b[pos++] & 128u) << 1; s->hit = b[pos++]; s->acc = b[pos++];
             s->probability = b[pos] & 127u; meta |= (b[pos++] & 128u) << 2;
-            if ((meta & 255u) > 127u || s->n > 4u || s->time > ST_REST || s->probability > 101u || (s->acc & ~s->hit)) return 0;
+            if ((meta & 255u) > 127u || s->n > 4u || s->time > ST_REST || s->probability > 126u || (s->acc & ~s->hit)) return 0;
             step_set_ratchet(s, (meta >> 8) + 1u); step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
         }
     }

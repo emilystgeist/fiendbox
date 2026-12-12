@@ -42,7 +42,7 @@ static void fill_v2_track(proj_trk_v2_t *d, uint32_t t)
         d->p[k] = oldv(t, k);
     d->engine = OLD_ENG[t];
     d->preset = (uint8_t)(t + 5u);
-    for (k = 0; k < NSTEP; k++) {
+    for (k = 0; k < PROJ_NSTEP_V1; k++) {
         step8_t *s = &d->step[k];
         s->note[0] = (uint8_t)(36u + (k + t) % 40u);
         s->n = (uint8_t)(k % 3u);
@@ -56,7 +56,7 @@ static void fill_v2_track(proj_trk_v2_t *d, uint32_t t)
 static int steps_same(const step_t *n, const step8_t *o)
 {
     uint32_t k;
-    for (k = 0; k < NSTEP; k++)
+    for (k = 0; k < PROJ_NSTEP_V1; k++)
         if (memcmp(n[k].note, o[k].note, 4) || n[k].n != o[k].n || n[k].time != o[k].time ||
             n[k].flags != o[k].flags || n[k].vel != o[k].vel || n[k].hit || n[k].acc)
             return 0;
@@ -67,7 +67,7 @@ static int steps_same(const step_t *n, const step8_t *o)
 static int steps_grid_same(const step_t *n, const step8_t *o)
 {
     uint32_t k;
-    for (k = 0; k < NSTEP; k++) {
+    for (k = 0; k < PROJ_NSTEP_V1; k++) {
         step_t s;
         memset(&s, 0, sizeof s);
         memcpy(s.note, o[k].note, 4);
@@ -96,7 +96,7 @@ static void to_v4(project_v4_t *v, const project_t *q)
         for (k = 0; k < 8u; k++) v->t[t].p[61u + k] = q->t[t].p[P_E0 + k];
         v->t[t].engine = q->t[t].engine;
         v->t[t].preset = q->t[t].preset;
-        for (k = 0; k < NSTEP; k++) {
+        for (k = 0; k < PROJ_NSTEP_V1; k++) {
             memcpy(v->t[t].step[k].note, q->t[t].step[k].note, 4);
             v->t[t].step[k].n = q->t[t].step[k].n;
             v->t[t].step[k].time = q->t[t].step[k].time;
@@ -134,7 +134,7 @@ static void fill_v3_track(proj_trk_v3_t *d, uint32_t t)
         d->p[k] = oldv3(t, k);
     d->engine = (uint8_t)(t * 3u);
     d->preset = (uint8_t)(t + 1u);
-    for (k = 0; k < NSTEP; k++) {
+    for (k = 0; k < PROJ_NSTEP_V1; k++) {
         step8_t *s = &d->step[k];
         s->note[0] = (uint8_t)(40u + (k * 7u + t) % 40u);
         s->n = (uint8_t)((k + t) % 3u);
@@ -275,7 +275,7 @@ int main(void)
             for (uint32_t j = 0; j < 61u; j++) old.t[k].p[j] = q.t[k].p[j];
             for (uint32_t j = 0; j < 8u; j++) old.t[k].p[61u + j] = q.t[k].p[P_E0 + j];
             old.t[k].engine = q.t[k].engine; old.t[k].preset = q.t[k].preset;
-            for (uint32_t j = 0; j < NSTEP; j++) memcpy(&old.t[k].step[j], &q.t[k].step[j], sizeof(step10_t));
+            for (uint32_t j = 0; j < PROJ_NSTEP_V1; j++) memcpy(&old.t[k].step[j], &q.t[k].step[j], sizeof(step10_t));
         }
         old.magic = PROJ_MAGIC_V5;
         old.size = sizeof old;
@@ -398,10 +398,10 @@ int main(void)
         ok &= q2.t[2].engine == ENGI_DRUM;              /* the old DRUM KIT: DRUM's DRUM KIT */
         for (i = 0; i < 8u; i++)
             ok &= q2.t[2].p[P_E0 + i] == dk->e[i];
-        ok &= !memcmp(&q2.t[0].step[1], &q.t[0].step[1], sizeof q.t[0].step - sizeof(step_t)) &&
+        ok &= !memcmp(&q2.t[0].step[1], &q.t[0].step[1], (PROJ_NSTEP_V1 - 1u) * sizeof(step_t)) &&
               q2.t[0].p[P_LEVEL] == q.t[0].p[P_LEVEL];
         ok &= q2.t[0].step[0].n == 0 && q2.t[0].step[0].hit == ((1u << DV_KICK) | (1u << DV_HATC));   /* the grid */
-        ok &= !memcmp(q2.t[1].step, q.t[1].step, sizeof q.t[1].step);   /* (PHYS: as they were) */
+        ok &= !memcmp(q2.t[1].step, q.t[1].step, PROJ_NSTEP_V1 * sizeof(step_t));   /* (PHYS: as they were) */
         bad += check("FUN4 phys 1: PHYS MODEL DRUM -> DRUM engine (its lane notes as hits), MEMB kept", ok);
         memcpy(&buf, &q2, sizeof q2);
         bad += check("FUN6 after it: imported again, as it is", proj_import(&q, &buf, (int)sizeof q2) &&
@@ -421,9 +421,10 @@ int main(void)
         project_store_t st, st2;
         uint32_t i, zero = 1;
         bad += check("FUN10 name at the end of the reserved tail, the FM6 patches before it, after the data (8 spare: AMB, KEYS, DREAM, 2)",
-                     PROJ_NAME_OFF == 3824u && PROJ_FM6_OFF == 3312u && 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) +
+                     PROJ_NAME_OFF == 3824u && PROJ_FM6_OFF == 3312u && 68u + NTRK * (P_COUNT + 2u + PROJ_NSTEP_V1 * 9u) +
                      sizeof(chain_config_t) + sizeof(motion_store_t) + 8u == PROJ_FM6_OFF);
         memset(&a, 0, sizeof a);
+        for (uint32_t ti = 0; ti < NTRK; ti++) for (uint32_t si = PROJ_NSTEP_V1; si < NSTEP; si++) { a.t[ti].step[si].time = ST_REST; a.t[ti].step[si].vel = 100; }
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
         a.t[1].p[P_LEVEL] = 99;
@@ -480,6 +481,7 @@ int main(void)
         static uint8_t v7[PROJ_STORE_V7];
         uint32_t i, k, init = 1, sum;
         memset(&a, 0, sizeof a);
+        for (uint32_t ti = 0; ti < NTRK; ti++) for (uint32_t si = PROJ_NSTEP_V1; si < NSTEP; si++) { a.t[ti].step[si].time = ST_REST; a.t[ti].step[si].vel = 100; }
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
         for (k = 0; k < NTRK; k++) {
@@ -514,7 +516,7 @@ int main(void)
                 f.sum = proj_sum(&f);
                 ok = proj_pack(&st, &f) && proj_import(&g, &st, sizeof st) && !memcmp(&f.motion, &g.motion, sizeof f.motion);
                 bad += check("FUN10 round trip: locks on a lane level (P_LN2) and an engine value (P_E5) kept", ok &&
-                             st.raw[68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config_t) + 4u + 6u + 1u] ==
+                             st.raw[68u + NTRK * (P_COUNT + 2u + PROJ_NSTEP_V1 * 9u) + sizeof(chain_config_t) + 4u + 6u + 1u] ==
                              (P_LN2 | MOTION_LOCK) && g.motion.event[3].param == (P_E5 | MOTION_LOCK));
             }
             e.motion.count = 3;   /* a FUN8 of a 1.1 development build (91 parameters) could hold a lock: its E5 then */
@@ -591,6 +593,7 @@ int main(void)
         int16_t p[P_COUNT];
         uint32_t i, sum;
         memset(&a, 0, sizeof a);
+        for (uint32_t ti = 0; ti < NTRK; ti++) for (uint32_t si = PROJ_NSTEP_V1; si < NSTEP; si++) { a.t[ti].step[si].time = ST_REST; a.t[ti].step[si].vel = 100; }
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
         for (t = 0; t < NTRK; t++) {
@@ -665,6 +668,7 @@ int main(void)
         static const int16_t KIT[8] = DRUM_KIT_E;
         uint32_t i;
         memset(&a, 0, sizeof a);
+        for (uint32_t ti = 0; ti < NTRK; ti++) for (uint32_t si = PROJ_NSTEP_V1; si < NSTEP; si++) { a.t[ti].step[si].time = ST_REST; a.t[ti].step[si].vel = 100; }
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
         for (t = 0; t < NTRK; t++) {
@@ -687,7 +691,7 @@ int main(void)
         a.sum = proj_sum(&a);
 #define PERC_OK(c) ((c).t[2].engine == ENGI_DRUM && (c).t[2].preset == 0u && !memcmp(&(c).t[2].p[P_E0], KIT, sizeof KIT) && \
                     !memcmp((c).t[2].p, a.t[2].p, P_E0 * sizeof(int16_t)) && \
-                    !memcmp((c).t[2].step, a.t[2].step, sizeof a.t[2].step) && \
+                    !memcmp((c).t[2].step, a.t[2].step, PROJ_NSTEP_V1 * sizeof(step_t)) && \
                     (c).t[0].engine == ENGI_SAMPLE && (c).t[0].p[P_E0] == 2 && (c).t[1].engine == ENGI_SAMPLE)
         ok = proj_pack(&st, &a) && proj_import(&c, &st, sizeof st);
         bad += check("FUN8 with a SAMPLE PERC track: DRUM's kit, the rest of the sound and the steps kept", ok && PERC_OK(c) &&

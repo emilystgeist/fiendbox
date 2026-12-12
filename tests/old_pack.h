@@ -29,7 +29,7 @@ static uint32_t old_pack(uint8_t *b, const project_t *q, uint32_t magic, uint32_
         }
         b[pos++] = q->t[t].engine;
         b[pos++] = q->t[t].preset;
-        for (i = 0; i < NSTEP; i++) {
+        for (i = 0; i < PROJ_NSTEP_V1; i++) {
             const step_t *s = &q->t[t].step[i];
             uint32_t r = step_ratchet(s) - 1u, j;
             for (j = 0; j < 4u; j++)
