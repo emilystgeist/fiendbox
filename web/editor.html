@@ -388,7 +388,7 @@
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
 <div class="torch r" aria-hidden="true"></div>
-<div id="mirror-modal" hidden><div id="mirror-frame"><canvas id="mirror-cv" width="240" height="128"></canvas></div><div id="mirror-bar"><button type="button" data-ms="2">2x</button><button type="button" data-ms="3">3x</button><button type="button" data-ms="4">4x</button><button type="button" id="mirror-fs">Fullscreen</button><button type="button" id="mirror-png">PNG</button><button type="button" id="mirror-close">Close</button></div></div>
+<div id="mirror-modal" hidden><div id="mirror-frame"><canvas id="mirror-cv" width="240" height="240"></canvas></div><div id="mirror-bar"><button type="button" data-ms="2">2x</button><button type="button" data-ms="3">3x</button><button type="button" data-ms="4">4x</button><button type="button" id="mirror-fs">Fullscreen</button><button type="button" id="mirror-png">PNG</button><button type="button" id="mirror-close">Close</button></div></div>
 </div>
 <script>
 "use strict";
@@ -5186,15 +5186,15 @@ libInit();
 let mScale = 3;
 function mSize() {
   const cv = $("mirror-cv"); if (!cv) return;
-  const s = document.fullscreenElement === $("mirror-frame") ? Math.max(1, Math.min(Math.floor(innerWidth / 240), Math.floor(innerHeight / 128))) : mScale;
-  cv.style.width = (240 * s) + "px"; cv.style.height = (128 * s) + "px";
+  const s = document.fullscreenElement === $("mirror-frame") ? Math.max(1, Math.min(Math.floor(innerWidth / 240), Math.floor(innerHeight / 240))) : mScale;
+  cv.style.width = (240 * s) + "px"; cv.style.height = (240 * s) + "px";
 }
 function mirrorPaint(a) {
-  const cv = $("mirror-cv"); if (!cv || a.length < 7) return;
-  const x = a[1] | (a[2] << 7), y = a[3], w = a[4] | (a[5] << 7), h = a[6];
-  if (!w || !h || x + w > 240 || y + h > 128) return;
+  const cv = $("mirror-cv"); if (!cv || a.length < 8) return;
+  const x = a[1] | (a[2] << 7), y = a[3] | (a[4] << 7), w = a[5] | (a[6] << 7), h = a[7];
+  if (!w || !h || x + w > 240 || y + h > 240) return;
   const ctx = cv.getContext("2d"), img = ctx.createImageData(w, h), dst = img.data;
-  for (let pi = 7, di = 0, tot = w * h; pi + 3 < a.length && di < tot; ) {
+  for (let pi = 8, di = 0, tot = w * h; pi + 3 < a.length && di < tot; ) {
     const run = a[pi++], c = a[pi] | (a[pi + 1] << 7) | (a[pi + 2] << 14); pi += 3;
     const r = ((c >> 11) & 31) * 255 / 31 | 0, g = ((c >> 5) & 63) * 255 / 63 | 0, b = (c & 31) * 255 / 31 | 0;
     for (let end = Math.min(tot, di + run); di < end; di++) { const o = di * 4; dst[o] = r; dst[o + 1] = g; dst[o + 2] = b; dst[o + 3] = 255; }

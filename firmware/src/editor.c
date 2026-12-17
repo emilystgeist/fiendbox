@@ -65,7 +65,7 @@ static void ed_screen_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const
     while (r0 < h) {
         uint32_t r = r0, rows = 0, h_idx;
         ed_begin(ED_SCREEN); ed_b(2u);
-        ed_b(x & 0x7Fu); ed_b((x >> 7) & 0x7Fu); ed_b((y + r0) & 0x7Fu);
+        ed_b(x & 0x7Fu); ed_b((x >> 7) & 0x7Fu); ed_b((y + r0) & 0x7Fu); ed_b(((y + r0) >> 7) & 0x7Fu);
         ed_b(w & 0x7Fu); ed_b((w >> 7) & 0x7Fu); h_idx = ed_n; ed_b(1u);
         while (r < h && (!rows || ed_n + w * 4u + 2u < sizeof ed_out)) {
             const uint16_t *row = px + r * w;
