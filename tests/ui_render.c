@@ -1886,7 +1886,7 @@ static void al_table(void)
             al_count, al_nst, al_fail, al_lost);
 }
 
-#ifndef UI_RENDER_NO_MAIN                       /* (tests/ghoulbox_shots.c reuses the screens without it) */
+#ifndef UI_RENDER_NO_MAIN                       /* (tests/fiend_shots.c reuses the screens without it) */
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";

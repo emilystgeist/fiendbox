@@ -25,7 +25,7 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
 #include "ui_palettes.h"
 #include "ui_keycaps.h"                 /* KC_*: the keycaps / badges (tools/gen_aa_keycaps.py), KNOB_* arcs */
-#include "ghoulbox_art.h"               /* GB_LOGO, GB_LOGO_S, GB_SKULL (tools/gen_ghoulbox_art.py) */
+#include "ghoulbox_art.h"               /* GB_LOGO, GB_LOGO_S, GB_SKULL (tools/gen_fiendbox_art.py) */
 #define ELLIPSIS '\x85'                 /* the ellipsis glyph of AF_S and AF_M */
 
 /* host tests hook in here (layout lint, draw cost); nothing in the firmware */

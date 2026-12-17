@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # GHOULBOX: build the installer site for build/felucca.fwsc under a name of its own (the GHOULBOX version,
 # so a browser can never install a cached older package) and serve it on 127.0.0.1:8000 with no caching.
-#   python3 tools/ghoulbox_serve.py
+#   python3 tools/fiendbox_serve.py
 import functools
 import http.server
 import re

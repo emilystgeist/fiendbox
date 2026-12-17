@@ -235,7 +235,7 @@ static void gurdy_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 static const preset_t GURDY_PRESETS[] = {
     /* name, {DRN, DLVL, 5TH, WHL, BUZZ, COUP, BODY, WOBL}, {A D S R}, fenv, mono */
-    /* GHOULBOX presets (tools/ghoulbox_presets.py) */
+    /* GHOULBOX presets (tools/fiendbox_presets.py) */
     {"HURDY GURDY", {2, 90, 50, 80, 85, 2, 70, 40}, {8, 64, 127, 40}, 0, 1, FX(5, 10, 0, 90), PAT(15)},
     {"DRONE WHEEL", {2, 127, 110, 45, 0, 0, 105, 70}, {50, 64, 127, 100}, 0, 1, FX(0, 20, 0, 110), PAT(17)},
     {"DANCE GURDY", {2, 45, 0, 120, 127, 4, 35, 20}, {2, 64, 127, 25}, 0, 1, FX(12, 0, 0, 70), PAT(21)},

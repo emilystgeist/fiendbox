@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # GHOULBOX: the browser emulator page's pixel art (web/emu/build.sh), in the CRYPT palette (build/gen/ui_palettes.h):
 #   torch.png  the wall torch, the firmware's own (src/ui_graph.c torch_draw): its 4 frames side by side, 12 x 30 each
-#   logo.png   "GHOULBOX" and skull.png, the boot screen's art drawn large (tools/gen_ghoulbox_art.py logo, skull: the
+#   logo.png   "GHOULBOX" and skull.png, the boot screen's art drawn large (tools/gen_fiendbox_art.py logo, skull: the
 #              same word and skull as GB_LOGO, GB_SKULL, at 4x their size: smooth, the page shows them at 2x) in its
 #              colours (THEME, TEXT)
 #   wall.png   a tile of grey dungeon blocks, 64 x 32 (16 x 8 blocks, every row half a block along), its own seed
@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_ghoulbox_art import logo, skull  # noqa: E402
+from gen_fiendbox_art import logo, skull  # noqa: E402
 
 
 def rgb565(v):

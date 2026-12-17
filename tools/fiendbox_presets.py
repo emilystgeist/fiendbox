@@ -4,7 +4,7 @@
 # editor's mirror of them (web/editor.html). Appended after each engine's own presets (a project stores a
 # preset's index: never reorder, only append), between GHOULBOX markers; run again after an edit, the block
 # is replaced.
-#   python3 tools/ghoulbox_presets.py
+#   python3 tools/fiendbox_presets.py
 import re
 import sys
 from pathlib import Path
@@ -81,7 +81,7 @@ PRESETS = {
     ],
 }
 
-BEGIN, END = "GHOULBOX presets (tools/ghoulbox_presets.py)", "GHOULBOX end"
+BEGIN, END = "GHOULBOX presets (tools/fiendbox_presets.py)", "GHOULBOX end"
 
 
 def c_line(p):

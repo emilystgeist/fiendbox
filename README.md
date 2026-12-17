@@ -56,7 +56,7 @@ The installer runs in the browser: **<https://emilystgeist.github.io/fiendbox/we
 built yourself instead, serve the installer site on your own computer:
 
 ```
-python3 tools/ghoulbox_serve.py       # http://localhost:8000/webapp/installer/
+python3 tools/fiendbox_serve.py       # http://localhost:8000/webapp/installer/
 ```
 
 **First save a backup:** the installer doesn't make one. Open the [web editor](https://emilystgeist.github.io/fiendbox/webapp/editor/), connect, and on its Settings tab press

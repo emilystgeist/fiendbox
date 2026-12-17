@@ -2,7 +2,7 @@
 /* GHOULBOX: screenshots for the README / a release, in CRYPT, of what a GHOULBOX owner sees: the boot splash, then the
  * power-on scene (main.c felucca_init: GB_SCENE, 1/8 steps, 72 BPM, HALL, TAPE 40) on HOME, PRESETS, the step roll and
  * the MENU. Drawn by the firmware's own UI code (tests/ui_render.c's host setup).
- *   build/host/ghoulbox_shots OUTDIR   -> OUTDIR/ppm/CRYPT_<name>.ppm
+ *   build/host/fiend_shots OUTDIR   -> OUTDIR/ppm/CRYPT_<name>.ppm
  * Not a test. */
 #define UI_RENDER_NO_MAIN
 #include "ui_render.c"

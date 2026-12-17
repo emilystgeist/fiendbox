@@ -11,7 +11,7 @@ args = [a for a in sys.argv[1:] if a != "--print"]
 ROOT = HERE.parents[1]
 d = json.loads((ROOT / "build/host/desc.json").read_text())
 gb = set()                                           # GHOULBOX's own presets: the generator's list, GURDY, FM6 F9.., SAMPLE 5..
-for m in re.finditer(r'\("([A-Z0-9 ]+)", \[', (ROOT / "tools/ghoulbox_presets.py").read_text()):
+for m in re.finditer(r'\("([A-Z0-9 ]+)", \[', (ROOT / "tools/fiendbox_presets.py").read_text()):
     gb.add(m.group(1))
 gb |= {"FRENCH HORN", "VIRGINAL", "GLASS CHOIR", "DARK STRINGS", "LOFI FLUTE", "PIPE ORGAN", "TUBA",
        "BOWED PSALT", "REN ORGAN", "TENOR RECORD", "FOLK HARP", "CRYPT KIT", "TOMB DRUMS"}

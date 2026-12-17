@@ -257,5 +257,5 @@ static const struct { const char *name; uint8_t bpm, tape, part[NPART][5]; } GB_
     {"BLANK", 90, 30, {{0, 2, 0, 0, 0}, {ENGI_FM6, 11, 0, 70, 0}, {2, 5, 0, 80, 0}, {ENGI_DRUM, 0, 0, 0, 20}}},
                                     /* LABYRINTH's sounds, no notes: a clean start */
 };
-#define GB_SCENE (GB_SCENES[0].part)   /* (the scene up to 1.2: tests/descdump.c, tests/ghoulbox_shots.c) */
+#define GB_SCENE (GB_SCENES[0].part)   /* (the scene up to 1.2: tests/descdump.c, tests/fiend_shots.c) */
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }
