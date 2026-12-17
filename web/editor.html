@@ -177,6 +177,11 @@
   .strip button { width: 100%; padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .strip button.selb:disabled { opacity: 1; background: none; color: var(--dim); }
   #sysinfo th { padding-right: 16px; }
+  #mirror-modal { position: fixed; inset: 0; background: rgba(4,6,12,.92); z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #mirror-modal[hidden] { display: none !important; }
+  #mirror-frame { background: #000; border: 1px solid var(--line); padding: 10px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  #mirror-cv { image-rendering: pixelated; background: #000; display: block; }
+  #mirror-bar { display: flex; gap: 8px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -200,6 +205,7 @@
       <span id="version" class="dim"></span>
       <span id="live" class="dim"></span>
       <span id="mock" class="dim" hidden data-t="mock"></span>
+      <button id="mirror-btn" type="button" disabled>Big Screen</button>
     </div>
     <div id="status"></div>
     <nav class="tabs" id="tabs" role="tablist">
@@ -382,6 +388,7 @@
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
 <div class="torch r" aria-hidden="true"></div>
+<div id="mirror-modal" hidden><div id="mirror-frame"><canvas id="mirror-cv" width="240" height="128"></canvas></div><div id="mirror-bar"><button type="button" data-ms="2">2x</button><button type="button" data-ms="3">3x</button><button type="button" data-ms="4">4x</button><button type="button" id="mirror-fs">Fullscreen</button><button type="button" id="mirror-png">PNG</button><button type="button" id="mirror-close">Close</button></div></div>
 </div>
 <script>
 "use strict";
@@ -396,7 +403,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
-  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71 };
+  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, SCREEN: 78 };
 /* frames the device sends on its own (while WATCH is on); never replies */
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
 /* user preset bank: name 1..12 printable ASCII, a 16-step pattern of (note, flags 1 acc 2 slide 4 tie) */
@@ -781,7 +788,7 @@ class Link {
   receive(data) {
     const f = unframe(data);
     if (!f) return;                                  /* not ours (notes, clock, other SysEx) */
-    if (PUSH.has(f.cmd)) { this.onPush(f); return; }
+    if (PUSH.has(f.cmd) || (f.cmd === CMD.SCREEN && f.a[0] === 2)) { this.onPush(f); return; }
     const c = this.cur;
     if (!c || f.cmd !== c.cmd || !replyMatches(c.cmd, c.args, f.a)) { this.onUnknown(f); return; }
     this.finish(f.a);
@@ -3018,7 +3025,7 @@ async function connect() {
     dev = { link, input, output, info: null, pdesc: [], gdesc: [], names: [], dump: null, steps: [], slotUsed: [null, null, null, null],
       keys: null, watch: false, bank: null };
     connectedDevice = dev;
-    setLabel($("connect"), t("disconnect"));
+    setLabel($("connect"), t("disconnect")); if ($("mirror-btn")) $("mirror-btn").disabled = false;
     await load(connectedDevice);
   } catch (e) {
     console.error(e);
@@ -3050,7 +3057,7 @@ function disconnect(reasonKey = "disconnected") {
   renderBank();
   renderPreferences(true);
   $("version").textContent = "";
-  setLabel($("connect"), t("connect"));
+  setLabel($("connect"), t("connect")); if ($("mirror-btn")) $("mirror-btn").disabled = true; if (typeof mirrorOpen === "function") mirrorOpen(false, true);
   sayK(reasonKey);
 }
 
@@ -4339,8 +4346,9 @@ async function panOther(i, v) {
    safety net. Older firmware: DUMP every 400 ms and two steps per round. */
 function onPush(f) {
   const d = dev;
-  if (!d || !d.dump || !d.info) return;
+  if (!d) return;
   try {
+    if (f.cmd === CMD.SCREEN && f.a[0] === 2) { mirrorPaint(f.a); return; }
     if (f.cmd === CMD.CHANGED) {
       const c = parse[CMD.CHANGED](f.a);
       if (panning && !c.scope) return;              /* about the track selected for a moment, not ours */
@@ -5174,6 +5182,37 @@ showTab(tab);
 libInit();
 if (!MOCK && !navigator.requestMIDIAccess) sayK("nomidi");
 })();
+
+let mScale = 3;
+function mSize() {
+  const cv = $("mirror-cv"); if (!cv) return;
+  const s = document.fullscreenElement === $("mirror-frame") ? Math.max(1, Math.min(Math.floor(innerWidth / 240), Math.floor(innerHeight / 128))) : mScale;
+  cv.style.width = (240 * s) + "px"; cv.style.height = (128 * s) + "px";
+}
+function mirrorPaint(a) {
+  const cv = $("mirror-cv"); if (!cv || a.length < 7) return;
+  const x = a[1] | (a[2] << 7), y = a[3], w = a[4] | (a[5] << 7), h = a[6];
+  if (!w || !h || x + w > 240 || y + h > 128) return;
+  const ctx = cv.getContext("2d"), img = ctx.createImageData(w, h), dst = img.data;
+  for (let pi = 7, di = 0, tot = w * h; pi + 3 < a.length && di < tot; ) {
+    const run = a[pi++], c = a[pi] | (a[pi + 1] << 7) | (a[pi + 2] << 14); pi += 3;
+    const r = ((c >> 11) & 31) * 255 / 31 | 0, g = ((c >> 5) & 63) * 255 / 63 | 0, b = (c & 31) * 255 / 31 | 0;
+    for (let end = Math.min(tot, di + run); di < end; di++) { const o = di * 4; dst[o] = r; dst[o + 1] = g; dst[o + 2] = b; dst[o + 3] = 255; }
+  }
+  ctx.putImageData(img, x, y);
+}
+async function mirrorOpen(on, silent) {
+  const m = $("mirror-modal"); if (!m) return;
+  m.hidden = !on; if (on) mSize();
+  if (!silent && dev && dev.link) try { await dev.link.request([CMD.SCREEN, [on ? 1 : 0]], { timeout: 600, retries: 1 }); } catch (_) {}
+}
+if ($("mirror-btn")) $("mirror-btn").onclick = () => mirrorOpen(true);
+if ($("mirror-close")) $("mirror-close").onclick = () => mirrorOpen(false);
+if ($("mirror-modal")) $("mirror-modal").onclick = (e) => { if (e.target === $("mirror-modal")) mirrorOpen(false); };
+document.querySelectorAll("[data-ms]").forEach((b) => b.onclick = () => { mScale = +b.dataset.ms || 3; mSize(); });
+if ($("mirror-fs")) $("mirror-fs").onclick = () => $("mirror-frame")?.requestFullscreen?.().catch(() => {});
+document.addEventListener("fullscreenchange", mSize);
+if ($("mirror-png")) $("mirror-png").onclick = () => { const a = document.createElement("a"); a.href = $("mirror-cv").toDataURL(); a.download = "fiendbox.png"; a.click(); };
 </script>
 </body>
 </html>

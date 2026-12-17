@@ -53,6 +53,7 @@ static uint32_t put_frame(uint8_t *a, uint32_t slot, uint32_t eng, const char *n
 
 int main(void)
 {
+    (void)trk; (void)lt;
     uint8_t a[640];
     up_rec_t r, got;
     uint32_t n, slot = 99, i;

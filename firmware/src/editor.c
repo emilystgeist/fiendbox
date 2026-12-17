@@ -18,10 +18,12 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_TRACK, ED_TRACK_MIX, ED_TRACK_DUMP, ED_TRACK_STEP,                    /* v3: tracks */
        ED_TRACK_PARAM, ED_TRACK_CHANGED, ED_SONG,
        ED_UI_STATE, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET,
-       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT };                              /* v6: song chain */
+       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT, ED_SCREEN = 78 };                              /* v6: song chain */
 
 static uint8_t ed_out[664];                      /* (MOTION op 8: 128 records and their kinds, 653 bytes) */
 static uint32_t ed_n;
+static uint8_t ed_screen_on;
+static uint32_t ed_screen_resets;
 
 static void ed_begin(uint32_t cmd)
 {
@@ -54,6 +56,31 @@ static void ed_send(void)
 {
     ed_out[ed_n++] = 0xF7;
     ota_wire_send(ed_out, ed_n);
+}
+static void ed_screen_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
+{
+    uint32_t r0 = 0;
+    if (!ed_screen_on || !w || !h || !px) return;
+    if (ed_screen_resets != usb.resets) { ed_screen_on = 0; return; }
+    while (r0 < h) {
+        uint32_t r = r0, rows = 0, h_idx;
+        ed_begin(ED_SCREEN); ed_b(2u);
+        ed_b(x & 0x7Fu); ed_b((x >> 7) & 0x7Fu); ed_b((y + r0) & 0x7Fu);
+        ed_b(w & 0x7Fu); ed_b((w >> 7) & 0x7Fu); h_idx = ed_n; ed_b(1u);
+        while (r < h && (!rows || ed_n + w * 4u + 2u < sizeof ed_out)) {
+            const uint16_t *row = px + r * w;
+            for (uint32_t c = 0; c < w; ) {
+                uint16_t raw = row[c], rgb = (uint16_t)((raw >> 8) | (raw << 8));
+                uint32_t run = 1u;
+                while (c + run < w && run < 127u && row[c + run] == raw) run++;
+                ed_b(run); ed_b(rgb & 0x7Fu); ed_b((rgb >> 7) & 0x7Fu); ed_b((rgb >> 14) & 0x03u);
+                c += run;
+            }
+            rows++; r++;
+            if (ed_n >= sizeof ed_out - 16u) break;
+        }
+        ed_out[h_idx] = (uint8_t)(rows & 0x7Fu); ed_send(); r0 = r;
+    }
 }
 static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
 
@@ -384,6 +411,8 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
     case ED_INFO: case ED_DUMP: case ED_SMP_INFO: case ED_PING:
     case ED_UI_STATE: case ED_UI_PALETTES:
         return !n;
+    case ED_SCREEN:
+        return n == 1u && a[0] <= 1u;
     case ED_GET: case ED_DESC: case ED_PRESET: case ED_PROJECT: case ED_UP_LIST:
     case ED_TRACK_PARAM:
         return n == 2u || (cmd == ED_TRACK_PARAM && n == 4u);
@@ -751,6 +780,10 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(a[0]);
         ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_stop() || up_put(a[0], 0) ? 2u : 0u);
         break;
+    case ED_SCREEN:
+        ed_screen_on = a[0] & 1u; ed_screen_resets = usb.resets;
+        if (ed_screen_on) ui.force = 1;
+        ed_b(ed_screen_on); break;
     case ED_WATCH: {                                       /* on -> on */
         uint32_t keep, v4was = ed_w.v4;
         if (na < 1u)

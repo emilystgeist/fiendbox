@@ -39,6 +39,9 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #ifndef GFX_HOOKS
 #define GFX_HOOKS 1
 #endif
+#ifndef GFX_HOOK_MIRROR
+#define GFX_HOOK_MIRROR(x, y, w, h, px) ((void)0)
+#endif
 #ifndef GFX_HOOK_CELL
 #define GFX_HOOK_CELL(x0, y0, x1, y1) ((void)0)    /* a cell, card, row or button (cv_rrect): a box touching it lies inside it */
 #endif
@@ -199,6 +202,7 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
 static void cv_blit(uint32_t x, uint32_t y)
 {
     GFX_HOOK_BLIT(x, y, 0u);
+    GFX_HOOK_MIRROR(x, y, cv_w, cv_h, cv_px);
     lcd_blit(x, y, cv_w, cv_h, cv_px);
 }
 
@@ -207,7 +211,7 @@ static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
     GFX_HOOK_BLIT(x, y, r0);
     if (r0 < cv_h)
-        lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w);
+        { GFX_HOOK_MIRROR(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w); lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w); }
 }
 
 static inline void cv_pset(int32_t x, int32_t y, uint16_t c)

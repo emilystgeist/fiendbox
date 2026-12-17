@@ -60,6 +60,8 @@
 /* ----------------------------------------------------- base, display --- */
 #include "libc.c"
 #include "lcd.c"
+static void ed_screen_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px);
+#define GFX_HOOK_MIRROR(x, y, w, h, px) ed_screen_blit((x), (y), (w), (h), (px))
 #include "gfx.c"
 
 /* ----------------------------------------------------------- sound --- */
