@@ -72,10 +72,15 @@ TR = 22050                                   # stored sample rate
 # PIANO too (PERC_SLOT; its sounds load as the DRUM engine)
 CC0_SETS = [("PIANO", "oneshot"), ("PIANO", "alias"), ("FLUTE", "sus"), ("SAX", "sus"), ("PIANO", "alias"),
             # GHOULBOX 1.1: appended (data sets 5..8); their SET values follow USR1..3 (8..11: eng_sample.c smp_set_at)
-            ("PSALTERY", "sus"), ("RENORGAN", "sus"), ("RECORDER", "sus"), ("FOLKHARP", "oneshot")]
+            ("PSALTERY", "sus"), ("RENORGAN", "sus"), ("RECORDER", "sus"), ("FOLKHARP", "oneshot"),
+            ("AMEN", "sus"), ("HOTNASTY", "sus"), ("FUNKY", "sus"), ("THINK", "sus")]
 USR_V0 = 5                                   # eng_sample.c SMP_USR_V0: the SET value of USR1 (1.0's, fixed)
 NUSR = 3                                     # the user slots USR1..3
-PRESET_NAME = {"PSALTERY": "BOWED PSALT", "RENORGAN": "REN ORGAN", "RECORDER": "TENOR RECORD", "FOLKHARP": "FOLK HARP"}
+PRESET_NAME = {"PSALTERY": "BOWED PSALT", "RENORGAN": "REN ORGAN", "RECORDER": "TENOR RECORD", "FOLKHARP": "FOLK HARP",
+               "AMEN": "AMEN BREAK", "HOTNASTY": "HOT & NASTY", "FUNKY": "FUNKY BREAK", "THINK": "THINK BREAK"}
+FIEND_BREAKS = {"AMEN": "FIEND/Amen 1.wav", "HOTNASTY": "FIEND/BOA Hot & Nasty.wav",
+                "FUNKY": "FIEND/Funky.wav", "THINK": "FIEND/Think.wav"}
+BRK_FX = "FX(0, 0, 15, 25)"
 GB_FX = "FX(0, 20, 15, 95)"                  # GHOULBOX presets' sends (the HALL)
 PERC_SLOT = 4                                # core.h SMP_SET_PERC: SAMPLE's factory presets end before it
 MEASURED_TUNING = ()                         # sets whose recordings are not at A440 (was TRANH, ~+35 ct)
@@ -372,6 +377,22 @@ class Builder:
                                 key=KIT_BASE + k if kind == "kit" else None))
         self.add_set(name, kind, entries)
 
+    def break_set(self, name, kind, rel_path):
+        sr, x = wav(CC0 / rel_path)
+        x = resample(x[max(0, onset(x) - 8):], sr, 11025)
+        x = x[:int(0.76 * 11025)]
+        pk = peak(x) or 1.0
+        fade = min(len(x) // 8, int(0.004 * 11025))
+        for i in range(fade):
+            w = i / fade
+            x[len(x) - fade + i] = x[len(x) - fade + i] * (1.0 - w) + x[i] * w
+        s = [max(-32768, min(32767, int(v * 30000 / pk))) for v in x]
+        off, st = self.add(s, 0)
+        self.sets.append((name, len(self.zones), 1))
+        self.zones.append(dict(off=off, n=len(s), ls=0, le=len(s), looped=True, sr=11025,
+                               root16=60 * 16, pred=st[0], idx=st[1], key=None, lo=0, hi=127))
+        self.kinds[name] = kind
+
     def lo_set(self, name, kind, material):
         """a set of reduced material (lo_entries: one-shot zones, the key ranges from its picks)"""
         entries = []
@@ -425,7 +446,7 @@ class Builder:
             pat = ", PAT(12)" if k == "kit" else ""     # a kit: engines.c PATTERNS[11] BEAT
             si = self.alias.get(i, i)                   # an alias: the original's preset (hidden by its name)
             val = si if si < USR_V0 else si + NUSR      # its SET value (GHOULBOX: after USR1..3 from set 5 on)
-            fx = ", " + GB_FX if name in PRESET_NAME else ""
+            fx = ", " + (BRK_FX if name in FIEND_BREAKS else GB_FX) if name in PRESET_NAME else ""
             L.append(f'    {{"{PRESET_NAME.get(name, name)}", {{{val}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{fx}{pat}}},')
         L.append("};")
         orig = [self.alias.get(i, i) for i in range(len(named))]
@@ -523,6 +544,8 @@ def main(out):
         for name, kind in CC0_SETS:
             if kind == "alias":
                 b.alias_set(name)
+            elif name in FIEND_BREAKS:
+                b.break_set(name, kind, FIEND_BREAKS[name])
             elif name in CC0_LO:
                 b.lo_set(name, kind, CC0_LO[name])
             else:

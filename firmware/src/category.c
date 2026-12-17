@@ -25,7 +25,7 @@ static const char *const PRESET_CAT[16] = {   /* GHOULBOX: its sounds after Felu
     "LKPLUU" "L",                /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE; GRIM BRASS */
     "LBLLL" "LPL" "FFFLFUP" "DPLLLPK",               /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD; TOWER LEAD, CASIO CHOIR,
                                   * RECORDER; FIENDBOX: BYTEBEAT, BYTE VAR, BYTE BENT, BYTE TONE, FLOAT FM, FLOAT ARP, FLOAT PAD; RITE BEAT, ABYSS, IMP ARP, RUNE SONG, WISP LEAD, VOID STAIRS, BONE ORGAN */
-    "KKLL" "K" "PKLU",           /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX, (PIANO: the retired
+    "KKLL" "K" "PKLU" "DDDD",           /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX, (PIANO: the retired
                                   * PERC's alias); BOWED PSALT, REN ORGAN, TENOR RECORD, FOLK HARP */
     "PLBF" "PPFP",               /* 5 VOICE: CHOIR AAH, VOX LEAD, WOW BASS, WHISPER; MONKS, CRYPT CHOIR, WRAITH, LOW DRONE */
     "BLLUP" "PLPL",              /* 6 TRIO: FAT BASS, ARP LEAD, SYNC LEAD, RING BELL, CHIP CHOIR; FANTASY PAD, MOURN HORN,
