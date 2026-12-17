@@ -383,7 +383,7 @@
     </div>
   </section>
 
-  <footer>GHOULBOX, on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
+  <footer>FIENDBOX, built on GHOULBOX by Jason Persinger, JIANT FM by Juan Jiant, and Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
     <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
@@ -5180,8 +5180,6 @@ $("connect").addEventListener("click", () => {
 applyLang();
 showTab(tab);
 libInit();
-if (!MOCK && !navigator.requestMIDIAccess) sayK("nomidi");
-})();
 
 let mScale = 3;
 function mSize() {
@@ -5213,6 +5211,10 @@ document.querySelectorAll("[data-ms]").forEach((b) => b.onclick = () => { mScale
 if ($("mirror-fs")) $("mirror-fs").onclick = () => $("mirror-frame")?.requestFullscreen?.().catch(() => {});
 document.addEventListener("fullscreenchange", mSize);
 if ($("mirror-png")) $("mirror-png").onclick = () => { const a = document.createElement("a"); a.href = $("mirror-cv").toDataURL(); a.download = "fiendbox.png"; a.click(); };
+
+
+if (!MOCK && !navigator.requestMIDIAccess) sayK("nomidi");
+})();
 </script>
 </body>
 </html>
