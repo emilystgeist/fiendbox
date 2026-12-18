@@ -5122,7 +5122,7 @@ static int test_fm4_retired(void)
                  eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUM);
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
-                                            "PHYS", "GURDY", "NOISE", "DRUM"};
+                                            "PHYS", "GURDY", "MACRO", "NOISE", "DRUM"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -9548,7 +9548,7 @@ static int test_hidden_presets(void)
     bad += check("hidden presets: 54 names (PIANO covers SAMPLE's two), each one a real preset",
                  ok && NELEM(GB_HIDDEN) == 41u);
     preset_all_pos(&total);
-    ok = total == 100u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
+    ok = total == 108u + (FELUCCA_FM4 ? ENGINES[ENGI_DIGITAL]->npresets : 0u);   /* (+ DIGITAL's, built in; 1.1: + 4 CC0, BAGPIPE; FIENDBOX: + LOFI's BYTE and FLOAT seven, + its seven by ear) */
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);
         ok &= e < NENGINES && !preset_hidden(ENGINES[e], k);
@@ -9556,7 +9556,7 @@ static int test_hidden_presets(void)
             shown += str_eq(ENGINES[e]->presets[k].name, KEEP[j]);
     }
     bad += check("hidden presets: the PRESETS list holds the 88 kept, none hidden", ok && shown >= NELEM(KEEP));
-    ok = NENG_SHOWN == 13u + FELUCCA_FM4 && eng_ok(ENGI_SLICE);
+    ok = NENG_SHOWN == 14u + FELUCCA_FM4 && eng_ok(ENGI_SLICE);
     for (i = 0, k = 0; i < NENG_SHOWN; i++) {
         ok &= eng_vis(i) != ENGI_SLICE;
         k |= eng_vis(i) == ENGI_SAMPLE;

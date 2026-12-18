@@ -37,7 +37,7 @@ static const cr_genome_t CR_GENOME[9] = {
  * VOICE the hydra (a mouth of tentacles), TRIO and WHEEL the bristled (a fringe of pipes), GRAIN the swarm, PHYS and
  * FM6 the many-eyed (its operators), DRUM the sigil-sun, NOISE the swarm, GURDY the crawler (its many strings);
  * the retired slots the worm */
-static const uint8_t CR_EGEN[NENGINES] = {0, 5, 1, 2, 5, 7, 3, 3, 4, 6, 0, 4, 6, 5, 8};
+static const uint8_t CR_EGEN[NENGINES] = {0, 5, 1, 2, 5, 7, 3, 3, 4, 6, 0, 4, 6, 5, 8, 7};
 typedef struct {
     int32_t spikes, len, wob, lob, nuc, sep, fray, ripple;   /* len wob sep fray ripple 0..256 */
 } cr_feat_t;
